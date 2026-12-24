@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Interpolate a color from a gradient list based on position (0.0 - 1.0).
+/// [position] runs from 0.0 to 1.0.
 Color getGradientColor(double position, List<Color> colors) {
   if (colors.length < 2) return colors.first;
   if (position <= 0) return colors.first;

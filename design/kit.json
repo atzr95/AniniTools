@@ -1,0 +1,31 @@
+{
+  "app": "AniniTools",
+  "approved": "The bold look with two pages, seven tool tiles, Sensor check and About. Owner, 2026-12-23: \"Bold\" (the look), then \"ok this is good\" (the final drawing), \"looks better\" (the iPad page), \"Design is okay now\" (full-screen tools and light icons).",
+  "kit": "kit/index.html",
+  "preview": "approved/home-390.png",
+  "reference": "approved/sensors-390.png",
+  "url": "http://127.0.0.1:8743/",
+  "decisions": [
+    "Two pages, Light and Sensors, by tap or swipe; both side by side on a tablet",
+    "Each tool has one colour, its icon and its full name; tiles are filled with the colour and get darker under the finger",
+    "Yellow belongs to the light; good and bad always come with an icon and a word",
+    "Tool screens: big answer, one line, instrument, facts, controls, actions",
+    "An open tool fills the screen with its colour; each tool has its own large instrument, without a box: rose, level, gauges, bars, hills, rings, dial",
+    "A tile grows into its tool: colour, name, number and instrument travel, the rest rises in after them",
+    "Our own animated icons for the five light modes; the app logo stays the campfire",
+    "Sensors page: seven tool tiles, then one row, Sensor check; My location and Tuner are new",
+    "Sensor check lists every sensor with what its reading means; works means a reading came, not that it is exact",
+    "About, behind the info button of Sensors, holds Privacy & data, What is shared, Privacy policy, support and version",
+    "The Magnetic field tile shows the total field until it is calibrated; a higher sensitivity is to the right",
+    "Level means under 0.5 degrees; in tune means within 5 cents",
+    "One colour picker: hue, strength and brightness; quick colours are on the screen it opens from",
+    "Options of Concert mode keep the preview behind them bright; the strobe warning shows once",
+    "Dark only; every feature of 1.1.10 stays"
+  ],
+  "exceptions": {},
+  "implementation": [
+    "Light", "Screen light", "Red light", "Sensors", "Spirit level", "Compass", "Magnetic field",
+    "Microphone level", "Altitude calculator", "Vibration analyzer", "Acceleration meter", "Concert mode",
+    "My location", "Tuner", "Sensor check", "About", "Privacy & data"
+  ]
+}

@@ -18,9 +18,6 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
 .vscode/
 
 # Flutter/Dart/Pub related
@@ -50,42 +47,52 @@ app.*.map.json
 *.keystore
 *.pepk
 *.pem
+*.der
+*.cer
 *.p12
 *.p8
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
 key.properties
-**/google-services.json
-**/GoogleService-Info.plist
-lib/firebase_options.dart
+*service-account*.json
+*service_account*.json
+api_key.json
+client_secret*.json
+google-services.json
+GoogleService-Info.plist
+/lib/firebase_options.dart
 firebase.json
 .firebaserc
 *.env
 .env*
-KEYSTORE_SETUP_COMPLETE.md
-PASSWORD_RECOVERY_GUIDE.md
 
-# Internal notes (Claude/local planning docs + privacy source duplicates)
-claudedocs/
-COMPASS_IMPLEMENTATION.md
-IMPLEMENTATION_STATUS.md
-PRIVACY_POLICY.html
-PRIVACY_POLICY.md
-REVIEW.md
-SETUP.md
-scripts/
-!scripts/
-scripts/*
-!scripts/release.sh
-!scripts/preflight.sh
+# Release scripts and upload setup (this Mac only)
+/scripts/
+fastlane/
 
-# Release build artifacts (large binaries, signed bundles)
-release/
+# Internal notes and AI tool settings
+/REVIEW.md
+/SETUP.md
+/design/BUILD.md
+.claude/
+
+# Release builds
+/release/
 *.aab
 *.apk
+*.ipa
+*.dSYM.zip
 
-# Store/marketing screenshots — keep android (used in README), ignore the rest
-screenshots/
-screenshot/
+# Store material. README.md shows the pictures in screenshot/.
 /store/
+/screenshots/
 
-REVIEW.md
-SETUP.md
+# Design kit: git keeps the source and the two pictures that kit.json names.
+/design/kit/shots/
+/design/runtime/
+/design/approved/*
+!/design/approved/home-390.png
+!/design/approved/sensors-390.png
+/design/assets/app-icon/*
+!/design/assets/app-icon/campfire.svg

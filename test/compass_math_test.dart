@@ -1,7 +1,54 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:aninitools/services/sensors/orientation_service.dart';
 import 'package:aninitools/viewmodels/compass_viewmodel.dart';
 
 void main() {
+  test('the heading stays right when the phone is tilted', () {
+    // Turns a direction on the Earth (east, north, up) into the phone's axes.
+    (double, double, double) onPhone(
+      (double, double, double) earth, {
+      required double heading,
+      required double pitch,
+      required double roll,
+    }) {
+      final (e, n, u) = earth;
+      final (ch, sh) = (math.cos(heading), math.sin(heading));
+      final (cp, sp) = (math.cos(pitch), math.sin(pitch));
+      final (cr, sr) = (math.cos(roll), math.sin(roll));
+      final right = e * ch - n * sh, ahead = e * sh + n * ch;
+      final top = ahead * cp + u * sp, out = u * cp - ahead * sp;
+      return (right * cr - out * sr, top, right * sr + out * cr);
+    }
+
+    // East, north and up in µT: Malaysia (almost level) and Europe (steep).
+    for (final field in [(0.0, 41.0, 5.0), (0.0, 20.0, -45.0)]) {
+      for (var heading = 0; heading < 360; heading += 40) {
+        for (final pitch in [-60, -20, 0, 20, 45, 70]) {
+          for (final roll in [-50, 0, 30]) {
+            (double, double, double) turned((double, double, double) earth) =>
+                onPhone(
+                  earth,
+                  heading: heading * math.pi / 180,
+                  pitch: pitch * math.pi / 180,
+                  roll: roll * math.pi / 180,
+                );
+            final error = CompassViewModel.normalizeAngleDiff(
+              OrientationService.headingOf(turned((0, 0, 9.8)), turned(field)) -
+                  heading,
+            );
+            expect(
+              error,
+              closeTo(0, 1e-6),
+              reason: 'heading $heading, pitch $pitch, roll $roll',
+            );
+          }
+        }
+      }
+    }
+  });
+
   test('normalizeAngle wraps into 0-360', () {
     expect(CompassViewModel.normalizeAngle(0), 0);
     expect(CompassViewModel.normalizeAngle(359.9), closeTo(359.9, 1e-9));
@@ -23,10 +70,12 @@ void main() {
   });
 
   test('normalizeAngleDiff keeps the positive half turn at exactly 180', () {
-    // The smoothing filter must not flip direction as the target crosses the
-    // antipode: just under 180 turns one way, so exactly 180 has to keep that
-    // sign. (+180, not -180 — `(diff + 540) % 360 - 180` gets this wrong.)
-    expect(CompassViewModel.normalizeAngleDiff(179.999), closeTo(179.999, 1e-9));
+    // Or the smoothing filter flips direction there.
+    // `(diff + 540) % 360 - 180` gets this wrong.
+    expect(
+      CompassViewModel.normalizeAngleDiff(179.999),
+      closeTo(179.999, 1e-9),
+    );
     expect(CompassViewModel.normalizeAngleDiff(180), closeTo(180, 1e-9));
     expect(
       CompassViewModel.normalizeAngleDiff(180.001),
@@ -35,7 +84,6 @@ void main() {
   });
 
   test('directionIndex buckets 45 degrees wide, centred on the cardinals', () {
-    // Lower boundary of each bucket, and the last degree before it.
     expect(CompassViewModel.directionIndex(0), 0); // N
     expect(CompassViewModel.directionIndex(22.4), 0); // still N
     expect(CompassViewModel.directionIndex(22.5), 1); // NE

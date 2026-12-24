@@ -19,15 +19,13 @@ class FixedSensors extends SensorViewModel {
   @override
   bool isSensorAvailable(String name) => true;
   @override
+  bool get hasLocationPermission => true;
+  @override
   double get pitch => math.pi / 18;
   @override
   double get roll => 0;
   @override
-  double get accelX => 0;
-  @override
-  double get accelY => 9.8;
-  @override
-  double get accelZ => 0;
+  double get altitude => 0;
   @override
   double get decibel => -30;
   @override
@@ -75,23 +73,24 @@ void main() {
     await tester.pumpWidget(tool(const SpiritLevelScreen()));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
-    expect(find.text('NOT LEVEL'), findsOneWidget);
-    await tester.tap(find.byTooltip('Calibrate'));
+    expect(find.text('Not level'), findsOneWidget);
+    expect(find.text('Reset'), findsNothing);
+    await tester.tap(find.text('Calibrate'));
     await tester.pump();
-    expect(find.text('LEVEL'), findsOneWidget);
+    expect(find.text('Not level'), findsNothing);
+    expect(find.textContaining('Level'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(find.text('Reset'));
+    await tester.pump();
+    expect(find.text('Not level'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('stationary gravity is not counted as vibration', (tester) async {
     await tester.pumpWidget(tool(const VibrationAnalyzerScreen()));
-    final gauge = tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((widget) => widget.painter)
-        .whereType<VibrationGaugePainter>()
-        .single;
-    expect(gauge.vibration, 0);
-    expect(find.text('Extreme'), findsNothing);
+    expect(find.text('0.00'), findsOneWidget);
+    expect(find.text('Still'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -100,14 +99,8 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump();
     }
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pump();
-    final history = tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((widget) => widget.painter)
-        .whereType<DecibelHistoryPainter>()
-        .single;
-    expect(history.data, [-30]);
+    final bars = tester.widget<LevelBars>(find.byType(LevelBars));
+    expect(bars.history.samples.map((s) => s.value), [-30]);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -139,23 +132,29 @@ void main() {
   testWidgets('pressure needs elapsed time and sea-level GPS can calibrate', (
     tester,
   ) async {
+    // Room for the wide letters of the test font.
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(tool(const AltitudeCalculatorScreen()));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.drag(
-      find.byType(SingleChildScrollView),
-      const Offset(0, -350),
-    );
+    expect(find.text('Collecting'), findsOneWidget);
+    // The GPS height is 0, so the pressure here is the sea level pressure.
+    expect(find.text('6.2 m'), findsNWidgets(2));
+    await tester.ensureVisible(find.text('Match GPS'));
+    await tester.tap(find.text('Match GPS'));
     await tester.pump();
-    expect(find.text('Insufficient data'), findsOneWidget);
-    expect(find.text('Collecting 15 min of readings'), findsOneWidget);
-    await tester.tap(find.byTooltip('Calibrate from GPS'));
+    expect(find.text('Matched'), findsOneWidget);
+    expect(find.text('0.0 m'), findsNWidgets(2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.ensureVisible(find.text('Pressure and heights'));
+    await tester.tap(find.text('Pressure and heights'));
     await tester.pump();
-    expect(
-      find.textContaining('Calibrated! Sea level pressure: 1012.50'),
-      findsOneWidget,
-    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Collecting 15 min'), findsOneWidget);
+    expect(find.text('1012.50 hPa'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

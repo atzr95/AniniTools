@@ -5,8 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('native reporting is off before Dart starts', () {
     final ios = File('ios/Runner/Info.plist').readAsStringSync();
-    final android = File('android/app/src/main/AndroidManifest.xml')
-        .readAsStringSync();
+    final android = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
     for (final permission in [
       'com.google.android.gms.permission.AD_ID',
       'android.permission.ACCESS_ADSERVICES_AD_ID',

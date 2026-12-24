@@ -7,6 +7,8 @@ import 'package:aninitools/viewmodels/sensor_viewmodel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'background.dart';
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   final messenger = binding.defaultBinaryMessenger;
@@ -175,7 +177,7 @@ void main() {
       expect(first.isSensorAvailable('orientation'), isTrue);
       expect(first.linearAccelMagnitude, 0);
       final version = first.sampleVersion('magnetic');
-      first.toggleCard('magnetic');
+      first.notifyListeners();
       expect(first.sampleVersion('magnetic'), version);
       first.dispose();
       await tester.pump();
@@ -199,8 +201,7 @@ void main() {
     tester,
   ) async {
     permission = 0;
-    final compass = CompassViewModel();
-    await compass.initialize();
+    final compass = CompassViewModel()..startSensors();
     await tester.pump();
     event('dev.fluttercommunity.plus/sensors/accelerometer', [
       0.0,
@@ -210,7 +211,6 @@ void main() {
     ]);
     await tester.pump(const Duration(milliseconds: 40));
     expect(compass.hasHeading, isFalse);
-    expect(locationRequests, 0);
     event('dev.fluttercommunity.plus/sensors/magnetometer', [
       0.0,
       30.0,
@@ -225,6 +225,30 @@ void main() {
     ]);
     await tester.pump(const Duration(milliseconds: 40));
     expect(compass.hasHeading, isTrue);
+
+    // After a pause the tilt can come first. The sensor is not gone then.
+    for (var i = 0; i < 12; i++) {
+      event('dev.fluttercommunity.plus/sensors/accelerometer', [
+        0.0,
+        0.0,
+        9.8,
+        3.0 + i,
+      ]);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    compass.pauseSensors();
+    await tester.pump();
+    compass.startSensors();
+    await tester.pump();
+    event('dev.fluttercommunity.plus/sensors/accelerometer', [
+      0.0,
+      0.0,
+      9.8,
+      20.0,
+    ]);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(compass.hasHeading, isFalse);
+    expect(compass.isHeadingMissing, isFalse);
     missing('magnetometer');
     await tester.pump(const Duration(milliseconds: 40));
     expect(compass.hasHeading, isFalse);
@@ -237,7 +261,7 @@ void main() {
     (tester) async {
       final model = SensorViewModel();
       await model.initialize(sensors: {'gps'});
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
       expect(model.isLoadingGPS, isFalse);
       expect(model.isSensorAvailable('gps'), isFalse);
       expect(model.gpsStatus, contains('No GPS signal'));
@@ -267,6 +291,107 @@ void main() {
       model.dispose();
       await tester.pump();
     },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets('a place without a height or a speed does not show zero', (
+    tester,
+  ) async {
+    final model = SensorViewModel();
+    await model.initialize(sensors: {'gps'});
+    await tester.pump();
+    event('flutter.baseflow.com/geolocator_updates', {
+      'latitude': 3.1,
+      'longitude': 101.7,
+      'altitude': 0.0,
+      'has_altitude': false,
+      'accuracy': 5.0,
+      'speed': 0.0,
+      'has_speed': false,
+    });
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(model.isSensorAvailable('gps'), isTrue);
+    expect(model.altitude, isNull);
+    expect(model.gpsSpeedFresh, isFalse);
+    model.dispose();
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a new screen knows a sensor that an older one did not find', (
+    tester,
+  ) async {
+    addTearDown(SensorViewModel.forgetSession);
+    final page = SensorViewModel();
+    await page.initialize(sensors: {'pressure'});
+    await tester.pump();
+    missing('barometer');
+    await tester.pump();
+    expect(page.isSensorMissing('pressure'), isTrue);
+    final tool = SensorViewModel();
+    expect(tool.isSensorMissing('pressure'), isTrue);
+    await tool.initialize(sensors: {'pressure'});
+    await tester.pump();
+    event('dev.fluttercommunity.plus/sensors/barometer', [1004.8, 1.0]);
+    await tester.pump();
+    expect(tool.isSensorMissing('pressure'), isFalse);
+    page.dispose();
+    tool.dispose();
+    await tester.pump();
+  });
+
+  testWidgets(
+    "Google's location window opens once, after a tap; a slow no keeps GPS",
+    (tester) async {
+      const updates = 'flutter.baseflow.com/geolocator_updates';
+      final plain = <bool>[];
+      messenger.setMockMethodCallHandler(const MethodChannel(updates), (
+        call,
+      ) async {
+        if (call.method == 'listen') {
+          plain.add(call.arguments['forceLocationManager'] as bool);
+        }
+        return null;
+      });
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('flutter.baseflow.com/geolocator'),
+        (call) async => switch (call.method) {
+          'checkPermission' => 2,
+          'isLocationServiceEnabled' => true,
+          _ => fail('${call.method} can open a second window'),
+        },
+      );
+      final page = SensorViewModel()..resume();
+      await tester.pump();
+      await tester.pump();
+      expect(plain, [true]);
+      page.dispose();
+      await tester.pump();
+
+      final tool = SensorViewModel();
+      await tool.initialize(sensors: {'gps'});
+      await tester.pump();
+      expect(tool.isLoadingGPS, isTrue);
+      await tester.pump(const Duration(seconds: 15));
+      expect(tool.gpsStatus, contains('No GPS signal'));
+      expect(plain, [true, false]);
+      // "No thanks" in the window.
+      binding.channelBuffers.push(
+        updates,
+        codec.encodeErrorEnvelope(code: 'LOCATION_SERVICES_DISABLED'),
+        (_) {},
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(plain, [true, false, true]);
+      event(updates, {'latitude': 3.1, 'longitude': 101.7, 'accuracy': 5.0});
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tool.isSensorAvailable('gps'), isTrue);
+      tool.dispose();
+      await tester.pump();
+    },
   );
 
   testWidgets('a short bump between UI updates still counts as a peak', (
@@ -276,7 +401,12 @@ void main() {
     await model.initialize(sensors: {'linearAcceleration'});
     await tester.pump();
     event('dev.fluttercommunity.plus/sensors/user_accel', [0.0, 6.0, 0.0, 1.0]);
-    event('dev.fluttercommunity.plus/sensors/user_accel', [0.0, -4.0, 0.0, 2.0]);
+    event('dev.fluttercommunity.plus/sensors/user_accel', [
+      0.0,
+      -4.0,
+      0.0,
+      2.0,
+    ]);
     event('dev.fluttercommunity.plus/sensors/user_accel', [0.0, 0.3, 0.0, 3.0]);
     double? peak, yMax, yMin;
     model.addListener(() {
@@ -308,6 +438,116 @@ void main() {
     dashboard.dispose();
     tool.dispose();
     await tester.pump();
+  });
+
+  test(
+    'a page uses the microphone only after it was turned on there',
+    () async {
+      SensorViewModel.forgetSession();
+      final tool = SensorViewModel(), check = SensorViewModel();
+      final page = SensorViewModel();
+      try {
+        await tool.initialize(sensors: {'sound'});
+        microphoneRequests = 0;
+        await page.resume();
+        expect(microphoneRequests, 0);
+        page.pause();
+        await check.resume();
+        await check.retrySoundMonitoring();
+        microphoneRequests = 0;
+        await page.resume();
+        expect(microphoneRequests, 1);
+      } finally {
+        SensorViewModel.forgetSession();
+        for (final model in [tool, check, page]) {
+          model.dispose();
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    },
+  );
+
+  test('the background stops what runs, and only that comes back', () async {
+    SensorViewModel.forgetSession();
+    final running = <String>{};
+    for (final (name, channel) in [
+      ('gps', 'flutter.baseflow.com/geolocator_updates'),
+      for (final sensor in ['magnetometer', 'accelerometer', 'gyroscope'])
+        (sensor, 'dev.fluttercommunity.plus/sensors/$sensor'),
+    ]) {
+      messenger.setMockMethodCallHandler(MethodChannel(channel), (call) async {
+        call.method == 'listen' ? running.add(name) : running.remove(name);
+        return null;
+      });
+    }
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 100));
+    Future<void> inBackground() async {
+      await leaveApp();
+      await settle();
+      expect(running, isEmpty);
+      expect(recording, isFalse);
+      await returnToApp();
+      await settle();
+    }
+
+    final covered = SensorViewModel(), page = SensorViewModel();
+    final tool = SensorViewModel(), compass = CompassViewModel();
+    final place = SensorViewModel();
+    final closed = [covered, page, tool, compass, place];
+    try {
+      await covered.resume();
+      covered.pause();
+      await tool.initialize(sensors: {'magnetic', 'sound'});
+      await settle();
+      expect(recording, isTrue);
+      await inBackground();
+      expect(running, {'magnetometer'});
+      expect(recording, isTrue);
+      closed.remove(tool);
+      tool.dispose();
+
+      permission = 0;
+      await place.startPlace();
+      compass.startSensors();
+      await settle();
+      expect(running, {'magnetometer', 'accelerometer'});
+      expect(locationRequests, 0);
+      permission = 2;
+      await place.retryLocationPermission();
+      await settle();
+      const all = {'gps', 'magnetometer', 'accelerometer'};
+      expect(running, all);
+      await inBackground();
+      expect(running, all);
+      closed
+        ..remove(compass)
+        ..remove(place);
+      compass.dispose();
+      place.dispose();
+
+      await page.resume();
+      await settle();
+      expect(running, {...all, 'gyroscope'});
+      await inBackground();
+      expect(running, {...all, 'gyroscope'});
+      expect(recording, isFalse);
+      expect(locationRequests, 0);
+
+      // A screen that closes in the background does not come back.
+      await leaveApp();
+      await settle();
+      closed.remove(page);
+      page.dispose();
+      await returnToApp();
+      await settle();
+      expect(running, isEmpty);
+    } finally {
+      for (final model in closed) {
+        model.dispose();
+      }
+      await settle();
+    }
   });
 
   test('one failed level read does not close the microphone', () async {
@@ -466,7 +706,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(sustain, [true, false, true]);
         binding.channelBuffers.push(
-        'com.llfbandit.record/events/$recorderId',
+          'com.llfbandit.record/events/$recorderId',
           codec.encodeErrorEnvelope(code: 'CAPTURE_FAILED'),
           (_) {},
         );

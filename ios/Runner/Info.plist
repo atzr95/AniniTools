@@ -45,9 +45,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>AniniTools needs camera access to optionally control the flashlight for enhanced lighting features. The app works fully without flashlight using screen-based alternatives.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>AniniTools needs location access to show GPS coordinates, altitude, speed, and compass direction in the sensors screen.</string>
+	<string>AniniTools needs location access to show GPS coordinates, altitude, speed, and direction of travel.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>AniniTools needs location access to show GPS coordinates, altitude, speed, and compass direction in the sensors screen.</string>
+	<string>AniniTools needs location access to show GPS coordinates, altitude, speed, and direction of travel.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AniniTools uses the microphone to show the recorded signal level, detect pitch, and pulse concert lights to music. This is not a calibrated sound-pressure or hearing-safety meter.</string>
 	<key>NSMotionUsageDescription</key>

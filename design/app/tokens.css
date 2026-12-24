@@ -1,0 +1,106 @@
+/* AniniTools values, named by role. Dark only. The design kit is made from this file. */
+:root{
+  /* colour: surfaces */
+  --color-background:#1e2023;      /* every screen */
+  --color-surface:#2a2d31;         /* tiles, sheets, buttons, the light when it is off */
+  --color-raised:#3e4349;          /* pressed, or the chosen one in a group */
+  --color-line:#3a3e44;            /* dividers and chart grid */
+  --color-control:#8a9199;         /* the ring of the light, outlines, tracks, ticks, chevrons */
+  --color-stage:#000000;           /* Concert only */
+  --color-scrim:rgb(0 0 0/.6);     /* behind a sheet */
+  /* colour: text */
+  --color-text:#eef0f2;
+  --color-text-muted:#a9afb6;
+  /* colour: meaning */
+  --color-light:#f2cf5b;           /* the light and its options */
+  --color-light-off:#2e2a28;       /* warm dark ground of the light button when it is off */
+  --color-active:var(--color-light); /* the filled main action, slider and switch; a tool screen sets its own colour here */
+  --color-on-active:#1e2023;       /* text and icons on it */
+  --color-good:#7fd39a;            /* level; always with an icon and a word */
+  --color-good-on-fill:#a9fbc0;    /* the same on a filled tile */
+  --color-good-zone:#2f9a5b;       /* the in-tune part of a scale; a white needle stands on it */
+  --color-bad:#ff8577;            /* low battery, errors; always with an icon and a word */
+  --color-red-light:#ff1a0a;       /* the red light itself */
+  --color-red-text:#ff7a6b;        /* all text and controls while the red light is on */
+
+  /* colour: one per tool. The first is for icons, lines, needles and words on dark; the fill is the tile, with white on it.
+     Neighbours differ in lightness too, so they stay apart for red-green colour blindness. Concert uses the colour of its own sign. */
+  --color-level:#57e3df;           --fill-level:#00757a;
+  --color-compass:#ff736e;         --fill-compass:#a8212e;
+  --color-magnetic:#b381f5;        --fill-magnetic:#6b30af;
+  --color-mic:#fe8dc5;             --fill-mic:#c2337c;
+  --color-altitude:#7abefd;        --fill-altitude:#226fc3;
+  --color-vibration:#fe973b;       --fill-vibration:#b0540e;
+  --color-acceleration:#bff457;    --fill-acceleration:#426e1e;
+  --color-location:#f0a0ff;        --fill-location:#9d2bb0;
+  --color-tuner:#95a3ff;           --fill-tuner:#26378f;
+  --color-on-fill:#ffffff;
+
+  /* space: the only gaps in the app */
+  --space-hair:4px;                /* label to its value */
+  --space-tight:8px;               /* icon to its word */
+  --space-tile:12px;               /* between tiles, inside a tile */
+  --space-item:16px;               /* between parts of one group */
+  --space-group:24px;              /* between groups, between two actions */
+  --space-section:32px;            /* between sections */
+  --space-major:48px;              /* around the light, between tablet columns */
+
+  /* page */
+  --page-edge:24px;
+  --page-top:47px;                 /* status bar */
+  --page-bottom:34px;              /* home bar */
+
+  /* type: system-ui, equal-width digits */
+  --font:system-ui,sans-serif;
+  --text-label:13px;   --line-label:16px;
+  --text-body:16px;    --line-body:24px;
+  --text-value:20px;   --line-value:24px;
+  --text-title:32px;   --line-title:40px;
+  --text-answer:72px;  --line-answer:72px;   /* the one huge number or word of a tool */
+  --text-coords:48px;  --line-coords:56px;   /* the two lines of My location, as large as "179.12345° W" fits */
+  --weight-normal:400; --weight-strong:500;
+
+  /* shape */
+  --radius-tile:20px;
+  --radius-control:16px;
+  --radius-sheet:28px;
+
+  /* size */
+  --size-touch:48px;               /* smallest thing to tap */
+  --size-button:56px;              /* main actions, top bar, page switch */
+  --size-light:clamp(200px,100dvh - 590px,240px); /* the light button */
+  --size-light-lit:160px;          /* the same button on a lit screen, so more light gets out */
+  --size-tile:clamp(104px,(100dvh - 324px)/5,132px); /* one tile row on Sensors: from 390x844 up the whole page fits; on a lower screen a tile is cut, a sign that it scrolls */
+  --size-chip:40px;                /* the coloured ground of an icon in a list */
+  --size-glance:108px;             /* Spirit level and Compass on Light */
+  --size-dial:56px;                /* the instrument inside them */
+  --size-slim:56px;                /* Concert mode on Light */
+  --size-modes:56px;               /* light modes: icon over word */
+  --icon-list:20px; --icon:24px; --icon-light:64px;
+
+  /* motion: off when the phone asks for less motion */
+  --motion-time:.26s;
+  --motion-curve:cubic-bezier(.3,.7,.2,1);
+}
+/* short phones */
+@media(max-width:699px) and (max-height:789px){
+  :root{
+    --page-edge:16px; --page-top:24px; --page-bottom:16px;
+    --size-light:clamp(160px,100dvh - 476px,240px); --size-tile:104px;
+    --size-glance:80px; --size-dial:40px; --size-slim:48px; --size-modes:48px;
+    --text-answer:56px; --line-answer:56px; --text-coords:40px; --line-coords:48px;
+  }
+}
+/* tablet */
+@media(min-width:700px){
+  :root{
+    --page-edge:32px; --page-top:32px; --page-bottom:24px;
+    /* both pages stand in one grid: a tile is square, or lower to fit the page; the light with its options is as high as four tile rows */
+    --size-column:calc((min(100vw,900px) - 2*var(--page-edge) - var(--space-major))/2);
+    --size-tile:max(104px,min((var(--size-column) - var(--space-tile))/2,(100dvh - 252px)/5));
+    --size-light-area:calc(4*var(--size-tile) + 3*var(--space-tile));
+    --size-light:min(var(--size-column),var(--size-light-area) - 272px); /* 272: the option row, the same space above the light, modes and auto-off */
+    --size-glance:var(--size-tile); --size-dial:calc(.42*var(--size-tile));
+    --text-answer:112px; --line-answer:112px; --text-coords:88px; --line-coords:104px;
+  }
+}

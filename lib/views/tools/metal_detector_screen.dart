@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:audioplayers/audioplayers.dart';
 
+import '../../theme/app_theme.dart';
+import '../../utils/format.dart';
+import '../../utils/history.dart';
 import '../../viewmodels/sensor_viewmodel.dart';
-import '../../widgets/measurement_card.dart';
-import '../../utils/capped_list.dart';
+import '../../widgets/kit/kit.dart';
+import 'tool_parts.dart';
 
-/// Metal Detector Tool - Detect metal objects using magnetometer
 class MetalDetectorScreen extends StatefulWidget {
   const MetalDetectorScreen({super.key});
 
@@ -25,48 +27,71 @@ class _MetalDetectorScreenState extends State<MetalDetectorScreen> {
   bool _audioEnabled = true;
 
   double _maxRecorded = 0.0;
-  final List<double> _history = [];
-  static const int _maxHistoryLength = 100;
+  final _history = History();
 
   Timer? _beepTimer;
   final AudioPlayer _audioPlayer = AudioPlayer();
-  double _lastDetectionStrength =
-      -1; // Track last strength to avoid recreating timer
 
-  // Smoothing for magnetic field to reduce false positives from hand movement
   double _smoothedMagnitude = 0.0;
-  static const double _smoothingFactor =
-      0.15; // Stronger smoothing for stability
+  // Strong smoothing, against false signals from hand movement.
+  static const double _smoothingFactor = 0.15;
   final List<double> _calibrationSamples = [];
 
   SensorViewModel? _model;
   int _lastSample = 0;
-  bool _isCollectingCalibration = false;
+  bool _hasReading = false, _isMissing = false;
+  bool _isCollectingCalibration = true; // Calibrates by itself on start
   double _deviation = 0, _detectionStrength = 0;
 
-  // Detection threshold - minimum deviation to consider (in µT)
-  // Earth's field is ~25-65µT, natural variations are ~1-3µT
-  static const double _minDetectionThreshold = 3.0; // Only detect changes > 3µT
+  final _tick = ValueNotifier(0);
+
+  // In µT. The field of the Earth itself varies by about 1 to 3.
+  static const double _minDetectionThreshold = 3.0;
+
+  /// Each word from its strength, 0 to 100, up to the next one.
+  static const _levels = [
+    (0.0, 'No signal'),
+    (10.0, 'Weak'),
+    (30.0, 'Moderate'),
+    (50.0, 'Strong'),
+    (75.0, 'Very strong'),
+  ];
+
+  static const _info = [
+    InfoText(
+      'Hold the phone still, away from metal, and tap Calibrate. Then move it '
+      'slowly along the wall or surface and watch the strength. The number is '
+      'the change from the baseline.',
+    ),
+    InfoText(
+      'It shows changes in the magnetic field. It cannot tell you what causes '
+      'them.',
+    ),
+    InfoText(
+      'A higher sensitivity reacts to smaller changes. Sound and vibration get '
+      'faster as the signal gets stronger.',
+    ),
+    InfoText('Reset clears the baseline, the highest change and the history.'),
+  ];
+
+  /// The next reading starts the beeps again.
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    // Set audio player to low latency mode for quick beeps
     _audioPlayer.setReleaseMode(ReleaseMode.stop);
-
-    // Auto-calibrate on start after collecting samples
-    _startAutoCalibration();
+    _lifecycle = AppLifecycleListener(onHide: _stopBeeps);
   }
 
-  void _startAutoCalibration() {
+  void _startCalibration() {
     setState(() {
       _calibrationSamples.clear();
       _isCollectingCalibration = true;
       _isCalibrated = false;
       _deviation = _detectionStrength = 0;
     });
-    _beepTimer?.cancel();
-    _lastDetectionStrength = -1;
+    _stopBeeps();
   }
 
   @override
@@ -87,9 +112,16 @@ class _MetalDetectorScreenState extends State<MetalDetectorScreen> {
 
   void _recordReading() {
     final model = _model!;
-    if (!model.isSensorAvailable('magnetic')) {
-      _beepTimer?.cancel();
-      _lastDetectionStrength = -1;
+    final available = model.isSensorAvailable('magnetic');
+    final missing = model.isSensorMissing('magnetic');
+    if (available != _hasReading || missing != _isMissing) {
+      setState(() {
+        _hasReading = available;
+        _isMissing = missing;
+      });
+    }
+    if (!available) {
+      _stopBeeps();
       return;
     }
     final version = model.sampleVersion('magnetic');
@@ -111,8 +143,10 @@ class _MetalDetectorScreenState extends State<MetalDetectorScreen> {
         magnitude * _smoothingFactor;
     _deviation = (_smoothedMagnitude - _baselineMagnitude).abs();
     _detectionStrength = _strengthFor(_deviation);
-    _updateHistory(_deviation);
-    _updateBeepFrequency(_detectionStrength);
+    _history.add(_deviation);
+    _maxRecorded = math.max(_maxRecorded, _deviation);
+    _tick.value++;
+    _updateBeeps();
   }
 
   void _calibrate(double currentMagnitude) {
@@ -138,711 +172,201 @@ class _MetalDetectorScreenState extends State<MetalDetectorScreen> {
       _isCollectingCalibration = false;
       _deviation = _detectionStrength = 0;
     });
-    _beepTimer?.cancel();
-    _lastDetectionStrength = -1;
+    _stopBeeps();
   }
 
-  void _updateHistory(double value) {
-    setState(() {
-      _history.pushCapped(value, _maxHistoryLength);
-      if (value > _maxRecorded) {
-        _maxRecorded = value;
-      }
-    });
-  }
+  void _stopBeeps() => _beepTimer?.cancel();
 
   void _playBeep() async {
     try {
-      // Heavy haptic feedback creates a strong "beep" feeling
       HapticFeedback.heavyImpact();
 
-      // Play audible beep sound from asset
       await _audioPlayer.play(AssetSource('sounds/beep.mp3'), volume: 0.5);
     } catch (e) {
       debugPrint('Beep error: $e');
     }
   }
 
-  void _updateBeepFrequency(double detectionStrength) {
-    if (!_audioEnabled || !_isCalibrated) {
-      _beepTimer?.cancel();
-      _lastDetectionStrength = -1;
-      return;
+  void _updateBeeps() {
+    if (!_audioEnabled || !_isCalibrated || _detectionStrength <= 1) {
+      _stopBeeps();
+    } else if (!(_beepTimer?.isActive ?? false)) {
+      _beepLater();
     }
+  }
 
-    // Only update if strength changed significantly (by more than 2%)
-    // This prevents constant timer recreation
-    if ((detectionStrength - _lastDetectionStrength).abs() < 2.0) {
-      return; // Skip update if change is too small
-    }
-
-    _lastDetectionStrength = detectionStrength;
-
-    // Cancel existing timer
-    _beepTimer?.cancel();
-
-    // Determine beep interval based on detection strength
-    // Higher strength = faster beeps (like a real metal detector)
-    if (detectionStrength > 1) {
-      // Map detection strength to beep interval
-      // 1-100 strength -> 1200ms to 80ms interval
-      // Low detection: very slow beeps (1.2 seconds)
-      // Medium detection: moderate beeps (500ms)
-      // High detection: rapid beeps (80ms = 12 per second)
-      final interval = math.max(80, 1200 - (detectionStrength * 11.2)).toInt();
-
-      _beepTimer = Timer.periodic(Duration(milliseconds: interval), (_) {
-        if (mounted && _audioEnabled && _isCalibrated) {
-          _playBeep();
-        }
-      });
-    } else {
-      // Stop beeping when detection is very low
-      _beepTimer?.cancel();
-    }
+  /// Each beep sets the time of the next one, so a changing signal cannot keep
+  /// putting the beep off.
+  void _beepLater() {
+    // From about 1200 ms at strength 1 to 80 ms at 100.
+    final interval = math.max(80, 1200 - _detectionStrength * 11.2).toInt();
+    _beepTimer = Timer(Duration(milliseconds: interval), () {
+      _playBeep();
+      _beepLater();
+    });
   }
 
   @override
   void dispose() {
     _model?.removeListener(_recordReading);
+    _lifecycle.dispose();
     _beepTimer?.cancel();
     _audioPlayer.dispose();
+    _tick.dispose();
     super.dispose();
+  }
+
+  /// The change in µT that gives a [strength] of 0 to 100.
+  double _deviationFor(double strength) =>
+      _minDetectionThreshold + _sensitivity / 10 * strength / 100;
+
+  Widget _live(Widget Function() builder) =>
+      ListenableBuilder(listenable: _tick, builder: (_, _) => builder());
+
+  String get _word =>
+      _levels.lastWhere((level) => level.$1 <= _detectionStrength).$2;
+
+  Widget _answer() {
+    if (!_hasReading) {
+      return const ToolAnswer.updating(widest: '88.8', unit: 'µT change');
+    }
+    if (!_isCalibrated) {
+      return ToolAnswer(
+        value: '–',
+        widest: '88.8',
+        unit: 'µT change',
+        word: _isCollectingCalibration
+            ? 'Hold the phone still'
+            : 'Tap Calibrate to start',
+      );
+    }
+    return ToolAnswer(
+      // A magnet gives hundreds; a decimal would push the unit off the screen.
+      value: formatNumber(_deviation, _deviation < 100 ? 1 : 0),
+      widest: '88.8',
+      unit: _deviation < 1000 ? 'µT change' : 'µT',
+      word: _word,
+      tone: WordTone.strong,
+      detail: '${_detectionStrength.round()} %',
+    );
+  }
+
+  Widget _gauge() {
+    final colors = Tool.magnetic.panelColors;
+    // 4 to 23 µT.
+    final max = _deviationFor(100);
+    final (big, small) = switch (max) {
+      <= 5 => (1, .25),
+      <= 12 => (2, .5),
+      _ => (5, 1.0),
+    };
+    final scale = chartScale(
+      0,
+      math.max(max * .4, _history.isEmpty ? 0 : _history.max),
+      least: 1,
+      unit: 'µT',
+    );
+    return GaugeOverStrip(
+      gauge: Gauge(
+        colors: colors,
+        min: 0,
+        max: max,
+        value: _hasReading && _isCalibrated ? _deviation : null,
+        small: small,
+        ticks: [
+          for (var tick = 0; tick <= max; tick += big)
+            (tick.toDouble(), '$tick'),
+        ],
+        // One zone for each word, up to the full strength.
+        zones: [
+          0,
+          for (final (from, _) in _levels.skip(1)) _deviationFor(from),
+          max,
+        ],
+      ),
+      strip: HistoryStrip(
+        history: _history,
+        min: 0,
+        max: scale.max,
+        lines: [(scale.max, scale.grid.last.$2)],
+        colors: colors,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Magnetic Field'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.my_location),
-            tooltip: 'Calibrate',
-            onPressed: () => _startAutoCalibration(),
+    final sampling = _hasReading && _isCollectingCalibration;
+    return SensorGate(
+      tool: Tool.magnetic,
+      info: _info,
+      sensor: 'magnetic sensor',
+      available: _hasReading,
+      missing: _isMissing,
+      child: ToolScaffold(
+        tool: Tool.magnetic,
+        info: _info,
+        answer: _live(_answer),
+        panel: _live(_gauge),
+        facts: _live(
+          () => Facts([
+            (
+              'Total',
+              _hasReading ? '${formatNumber(_model!.magneticField)} µT' : '–',
+            ),
+            (
+              'Baseline',
+              _isCalibrated ? '${formatNumber(_baselineMagnitude)} µT' : '–',
+            ),
+            (
+              'Highest change',
+              _isCalibrated ? '${formatNumber(_maxRecorded)} µT' : '–',
+            ),
+          ]),
+        ),
+        controls: [
+          // To the right is more sensitive, so 200 is a range of 10.
+          SliderRow(
+            label: 'Sensitivity',
+            value: 210 - _sensitivity,
+            min: 10,
+            max: 200,
+            divisions: 38,
+            display: _sensitivity > 136
+                ? 'Low'
+                : _sensitivity > 73
+                ? 'Medium'
+                : 'High',
+            valueWidth: 72,
+            onChanged: (value) {
+              setState(() {
+                _sensitivity = 210 - value;
+                _detectionStrength = _strengthFor(_deviation);
+              });
+              _updateBeeps();
+            },
           ),
-          if (_isCalibrated)
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Reset',
-              onPressed: _resetCalibration,
-            ),
+          SwitchRow(
+            label: 'Sound and vibration',
+            value: _audioEnabled,
+            onChanged: (value) {
+              setState(() => _audioEnabled = value);
+              _updateBeeps();
+            },
+          ),
+        ],
+        actions: [
+          AppButton(
+            'Reset',
+            kind: AppButtonKind.quiet,
+            onPressed: _isCalibrated ? _resetCalibration : null,
+          ),
+          AppButton(
+            sampling ? 'Calibrating' : 'Calibrate',
+            onPressed: !_hasReading || sampling ? null : _startCalibration,
+          ),
         ],
       ),
-      body: Consumer<SensorViewModel>(
-        builder: (context, viewModel, _) {
-          if (!viewModel.isSensorAvailable('magnetic')) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Magnetic sensor unavailable. Waiting for a reading.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
-          final deviation = _deviation;
-          final detectionStrength = _detectionStrength;
-
-          // Determine detection level
-          final detectionLevel = _getDetectionLevel(detectionStrength);
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                // Calibration status
-                if (_isCalibrated)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.check_circle,
-                          color: colorScheme.onPrimaryContainer,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Calibrated Mode',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: colorScheme.onErrorContainer,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _isCollectingCalibration
-                              ? 'Collecting magnetic readings...'
-                              : 'Tap calibrate to start detection',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onErrorContainer,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                const SizedBox(height: 24),
-
-                // Main detector gauge
-                Container(
-                  height: 300,
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: CustomPaint(
-                    painter: MetalDetectorGaugePainter(
-                      strength: detectionStrength,
-                      detectionLevel: detectionLevel,
-                      onSurfaceColor: colorScheme.onSurface,
-                    ),
-                    child: Container(),
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Detection level indicator
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 16,
-                  ),
-                  decoration: BoxDecoration(
-                    color: detectionLevel.color.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: detectionLevel.color, width: 2),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        detectionLevel.icon,
-                        color: detectionLevel.color,
-                        size: 28,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        detectionLevel.label,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: detectionLevel.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Audio toggle
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              _audioEnabled
-                                  ? Icons.volume_up
-                                  : Icons.volume_off,
-                              color: colorScheme.primary,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Sound and vibration',
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                  Text(
-                                    'Vibration frequency increases near metal',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: colorScheme.onSurface.withValues(
-                                        alpha: 0.6,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Switch(
-                              value: _audioEnabled,
-                              onChanged: (value) {
-                                setState(() {
-                                  _audioEnabled = value;
-                                  if (!value) {
-                                    _beepTimer?.cancel();
-                                  }
-                                });
-                                _lastDetectionStrength = -1;
-                                _updateBeepFrequency(_detectionStrength);
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Readings cards
-                Row(
-                  children: [
-                    Expanded(
-                      child: MeasurementCard(
-                        label: 'Current',
-                        value: '${deviation.toStringAsFixed(1)} µT',
-                        icon: Icons.trending_up,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: MeasurementCard(
-                        label: 'Maximum',
-                        value: '${_maxRecorded.toStringAsFixed(1)} µT',
-                        icon: Icons.arrow_upward,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: MeasurementCard(
-                        label: 'Baseline',
-                        value: '${_baselineMagnitude.toStringAsFixed(1)} µT',
-                        icon: Icons.straighten,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: MeasurementCard(
-                        label: 'Strength',
-                        value: '${detectionStrength.toStringAsFixed(0)}%',
-                        icon: Icons.signal_cellular_alt,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-
-                // Sensitivity control
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Sensitivity',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              _sensitivity.toStringAsFixed(0),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Slider(
-                          value: _sensitivity,
-                          min: 10,
-                          max: 200,
-                          divisions: 38,
-                          onChanged: (value) {
-                            setState(() {
-                              _sensitivity = value;
-                              _detectionStrength = _strengthFor(_deviation);
-                            });
-                            _updateBeepFrequency(_detectionStrength);
-                          },
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'More Sensitive',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.6,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              'Less Sensitive',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.6,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // History graph
-                if (_history.isNotEmpty) ...[
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Detection History',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            height: 100,
-                            child: CustomPaint(
-                              painter: HistoryGraphPainter(
-                                data: _history,
-                                maxValue: _maxRecorded > 0 ? _maxRecorded : 1,
-                                primaryColor: colorScheme.primary,
-                                onSurfaceColor: colorScheme.onSurface,
-                              ),
-                              child: Container(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 16),
-
-                // Instructions card
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: colorScheme.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'How to Use',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        _buildInstructionRow(
-                          '1. Calibrate in an area away from metal',
-                        ),
-                        _buildInstructionRow(
-                          '2. Move device slowly along wall/surface',
-                        ),
-                        _buildInstructionRow('3. Watch for strength changes'),
-                        _buildInstructionRow('4. Adjust sensitivity as needed'),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
     );
-  }
-
-  Widget _buildInstructionRow(String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Text(text),
-    );
-  }
-
-  DetectionLevel _getDetectionLevel(double strength) {
-    if (strength < 10) {
-      return DetectionLevel.none;
-    } else if (strength < 30) {
-      return DetectionLevel.weak;
-    } else if (strength < 50) {
-      return DetectionLevel.moderate;
-    } else if (strength < 75) {
-      return DetectionLevel.strong;
-    } else {
-      return DetectionLevel.veryStrong;
-    }
-  }
-}
-
-/// Detection level classification
-enum DetectionLevel {
-  none('No Detection', Icons.circle_outlined, Colors.grey),
-  weak('Weak Signal', Icons.signal_cellular_alt_1_bar, Colors.blue),
-  moderate('Moderate Signal', Icons.signal_cellular_alt_2_bar, Colors.orange),
-  strong('Strong Signal', Icons.signal_cellular_alt, Colors.deepOrange),
-  veryStrong('Metal Detected!', Icons.check_circle, Colors.red);
-
-  final String label;
-  final IconData icon;
-  final Color color;
-
-  const DetectionLevel(this.label, this.icon, this.color);
-}
-
-/// Custom painter for metal detector gauge
-class MetalDetectorGaugePainter extends CustomPainter {
-  final double strength; // 0-100
-  final DetectionLevel detectionLevel;
-  final Color onSurfaceColor;
-
-  MetalDetectorGaugePainter({
-    required this.strength,
-    required this.detectionLevel,
-    required this.onSurfaceColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 40;
-
-    // Draw background arc
-    final backgroundPaint = Paint()
-      ..color = onSurfaceColor.withValues(alpha: 0.1)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 30
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      math.pi * 0.75, // Start at 135°
-      math.pi * 1.5, // Sweep 270°
-      false,
-      backgroundPaint,
-    );
-
-    // Draw strength arc
-    if (strength > 0) {
-      final strengthAngle = (strength / 100) * math.pi * 1.5;
-      final gradient = SweepGradient(
-        startAngle: math.pi * 0.75,
-        endAngle: math.pi * 0.75 + strengthAngle,
-        colors: [
-          Colors.green,
-          Colors.blue,
-          Colors.orange,
-          Colors.deepOrange,
-          Colors.red,
-        ],
-      );
-
-      final strengthPaint = Paint()
-        ..shader = gradient.createShader(
-          Rect.fromCircle(center: center, radius: radius),
-        )
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 30
-        ..strokeCap = StrokeCap.round;
-
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        math.pi * 0.75,
-        strengthAngle,
-        false,
-        strengthPaint,
-      );
-    }
-
-    // Draw center circle
-    final centerCirclePaint = Paint()
-      ..color = detectionLevel.color.withValues(alpha: 0.2)
-      ..style = PaintingStyle.fill;
-
-    canvas.drawCircle(center, radius * 0.5, centerCirclePaint);
-
-    // Draw detection icon
-    final iconPainter = TextPainter(
-      text: TextSpan(
-        text: String.fromCharCode(detectionLevel.icon.codePoint),
-        style: TextStyle(
-          fontSize: 48,
-          fontFamily: detectionLevel.icon.fontFamily,
-          color: detectionLevel.color,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    iconPainter.layout();
-    iconPainter.paint(
-      canvas,
-      Offset(
-        center.dx - iconPainter.width / 2,
-        center.dy - iconPainter.height / 2 - 20,
-      ),
-    );
-
-    // Draw percentage text
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: '${strength.toStringAsFixed(0)}%',
-        style: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.bold,
-          color: onSurfaceColor,
-          fontFamily: 'monospace',
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
-    textPainter.paint(
-      canvas,
-      Offset(center.dx - textPainter.width / 2, center.dy + 10),
-    );
-  }
-
-  @override
-  bool shouldRepaint(MetalDetectorGaugePainter oldDelegate) {
-    return oldDelegate.strength != strength ||
-        oldDelegate.detectionLevel != detectionLevel;
-  }
-}
-
-/// Custom painter for history graph
-class HistoryGraphPainter extends CustomPainter {
-  final List<double> data;
-  final double maxValue;
-  final Color primaryColor;
-  final Color onSurfaceColor;
-
-  HistoryGraphPainter({
-    required this.data,
-    required this.maxValue,
-    required this.primaryColor,
-    required this.onSurfaceColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (data.isEmpty) return;
-
-    // Draw baseline
-    final baselinePaint = Paint()
-      ..color = onSurfaceColor.withValues(alpha: 0.2)
-      ..strokeWidth = 1;
-
-    canvas.drawLine(
-      Offset(0, size.height),
-      Offset(size.width, size.height),
-      baselinePaint,
-    );
-
-    // Draw graph line
-    final linePaint = Paint()
-      ..color = primaryColor
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-
-    final path = Path();
-    final stepX = size.width / math.max(1, data.length - 1);
-
-    for (int i = 0; i < data.length; i++) {
-      final x = i * stepX;
-      final normalizedValue = (data[i] / maxValue).clamp(0.0, 1.0);
-      final y = size.height - (normalizedValue * size.height);
-
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-
-    canvas.drawPath(path, linePaint);
-
-    // Draw fill area
-    final fillPath = Path.from(path);
-    fillPath.lineTo(size.width, size.height);
-    fillPath.lineTo(0, size.height);
-    fillPath.close();
-
-    final fillPaint = Paint()
-      ..color = primaryColor.withValues(alpha: 0.2)
-      ..style = PaintingStyle.fill;
-
-    canvas.drawPath(fillPath, fillPaint);
-  }
-
-  @override
-  bool shouldRepaint(HistoryGraphPainter oldDelegate) {
-    return true;
   }
 }

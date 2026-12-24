@@ -1,0 +1,195 @@
+/* AniniTools kit. Values come from ../app/tokens.css, approved parts from its style.css.
+   Part 1 holds what the drawing leaves out: the app needs it. Part 2 is only this page. */
+
+/* ================= 1. NEW PARTS ================= */
+:root{
+  --color-raised-pressed:#535860;  /* a button in a sheet under the finger */
+  --motion-press:.1s;              /* the ground answers a finger */
+  --motion-small:.18s;             /* small moves, and everything that leaves */
+  --motion-fade:.15s;              /* the only motion when the phone asks for less */
+}
+.act,.tile,.ib,.disc,.row,.link-row,.auto,.pick,.sr{transition:background-color var(--motion-press) ease-out,box-shadow var(--motion-press) ease-out}
+/* pressed, where the drawing has none: a filled part gets lighter or darker, a row gets a raised ground 12 wider than its words */
+.act.main:is(:active,.is-pressed){background:color-mix(in srgb,var(--color-text) 25%,var(--color-active))}
+dialog .act:not(.main):is(:active,.is-pressed){background:var(--color-raised-pressed)}
+.disc[aria-pressed=true]:is(:active,.is-pressed){background:color-mix(in srgb,var(--lamp) 80%,#000);border-color:color-mix(in srgb,var(--lamp) 80%,#000)}
+:is(button.row,button.link-row,.auto,.pick,.sr):is(:active,.is-pressed):not([aria-disabled=true]){background:var(--color-raised);border-radius:var(--space-tile);box-shadow:-12px 0 0 var(--color-raised),12px 0 0 var(--color-raised)}
+/* focus: the ring has the corners of the family */
+input[type=range],.sr,.auto,.link,:is(.row,.link-row,.pick):is(:focus-visible,.is-focus){border-radius:var(--space-tile)}
+
+/* not available: no ground, only an edge. It stays reachable, and the reason stands above it */
+.act[aria-disabled=true],dialog .act[aria-disabled=true]{background:none;box-shadow:inset 0 0 0 1px var(--color-raised);color:var(--color-text-muted);font-weight:var(--weight-normal);cursor:default}
+.msg i{font-size:var(--icon-list)}
+.auto span:last-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auto span:first-child{white-space:nowrap}
+
+/* the ring must be seen on a lit screen too */
+.lit :focus-visible,.lit .is-focus{outline-color:var(--color-background)}
+.lit .panel :focus-visible{outline-color:var(--color-text)}
+
+/* questions: Cancel left, the action right. Same container as every sheet */
+dialog .acts{margin-top:var(--space-group)}
+dialog .acts .act{margin-top:0}
+dialog p:has(+.acts){margin-bottom:0}
+dialog h2.name{align-items:center} dialog h2 .warn{color:var(--color-light)} dialog h2 .err{color:var(--color-bad)}
+.field{display:flex;gap:var(--space-group);align-items:center} .field .link{flex:none}
+.night{color:var(--color-text)} /* the words of every option too */
+.field input{font-size:var(--text-value);text-transform:uppercase;min-width:0}
+.field input:focus-visible{outline:0;border-bottom:2px solid var(--color-active)} /* focus of a field: its line and the caret */
+.field.bad input,.field.bad input:focus-visible{border-bottom:2px solid var(--color-bad)}
+.under{display:flex;justify-content:space-between;gap:var(--space-item);margin-top:var(--space-tight)} .under .why{margin:0}
+/* the last button is always in view */
+dialog>.act:last-child,dialog>.acts:last-child{position:sticky;bottom:0}
+/* colour picker: hue, how strong it is, how bright it is */
+.mix span{grid-row:span 3}
+.mix{row-gap:0}
+input.strength::-webkit-slider-runnable-track{background:linear-gradient(90deg,#fff,var(--pure))}
+input.value::-webkit-slider-runnable-track{background:linear-gradient(90deg,#000,var(--full))}
+input:is(.strength,.value)::-webkit-slider-thumb{background:var(--color-text)}
+.sw[data-val="#000000"]:not([aria-checked=true])::before{border:2px solid var(--color-control)} /* black still has an edge */
+/* options of Concert mode: the preview behind them stays bright */
+dialog.bright::backdrop{background:none}
+
+/* sheets and dialogs move in from where they stand and leave faster */
+dialog{transform:translateY(100%);transition:transform var(--motion-small) var(--motion-curve),opacity var(--motion-small),overlay var(--motion-small) allow-discrete,display var(--motion-small) allow-discrete}
+dialog[open]{transform:none;transition-duration:var(--motion-time)}
+@starting-style{dialog[open]{transform:translateY(100%)}}
+dialog::backdrop{opacity:0;transition:opacity var(--motion-small),overlay var(--motion-small) allow-discrete,display var(--motion-small) allow-discrete}
+dialog[open]::backdrop{opacity:1;transition-duration:var(--motion-time)}
+@starting-style{dialog[open]::backdrop{opacity:0}}
+@media(min-width:700px){
+  dialog{transform:scale(.96);opacity:0} dialog[open]{opacity:1;transform:none}
+  @starting-style{dialog[open]{transform:scale(.96);opacity:0}}
+}
+.less dialog,.less dialog[open]{transform:none;opacity:0;transition-duration:var(--motion-fade)} .less dialog[open]{opacity:1}
+@starting-style{.less dialog[open]{transform:none;opacity:0}}
+
+/* message: above the lowest fixed row, never on a button */
+.msg{display:flex;align-items:center;gap:var(--space-tile);min-height:var(--size-touch);width:100%;max-width:400px;padding:var(--space-tile) var(--space-item);border-radius:var(--radius-control);background:var(--color-raised);color:var(--color-text)}
+.msg .good{color:var(--color-good)} .msg .bad{color:var(--color-bad)}
+
+/* the raised ground of the chosen button slides; the words stand still */
+.choice{position:relative} .choice button{position:relative;z-index:1}
+.pill{position:absolute;background:var(--color-raised);border-radius:var(--radius-control)}
+
+/* ================= 2. THIS PAGE ================= */
+html{height:auto;scroll-padding-top:var(--space-section)}
+body{height:auto;overflow:visible;--size-light:240px;--size-tile:130px}
+#kit{max-width:1440px;margin:auto;padding:var(--space-section) var(--page-edge) 96px}
+h1{font-size:var(--text-title);line-height:var(--line-title);font-weight:var(--weight-strong)}
+#doc>section{padding-top:var(--space-major)}
+#doc>section>h2{font-size:var(--text-title);line-height:var(--line-title);font-weight:var(--weight-strong);margin-bottom:var(--space-group)}
+#doc h3{font-size:var(--text-value);line-height:var(--line-value);font-weight:var(--weight-strong)}
+#doc .tool h3,#doc dialog h3{font-size:var(--text-body)}
+#doc code{font:inherit;color:var(--color-text)}
+.spec{color:var(--color-text-muted);max-width:72ch;margin-top:var(--space-hair)}
+.block{padding:var(--space-group) 0 var(--space-major)}
+.block+.block{border-top:1px solid var(--color-line);padding-top:var(--space-section)}
+.shelf{display:flex;flex-wrap:wrap;gap:var(--space-section) var(--space-major);align-items:flex-start;margin-top:var(--space-group)}
+.fig{width:min(var(--w,342px),100%);flex:none}
+.fig>figcaption{font-size:var(--text-label);line-height:var(--line-label);color:var(--color-text-muted);margin-bottom:var(--space-tile)}
+.fig>figcaption b{color:var(--color-text);font-weight:var(--weight-strong)}
+
+#jump{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:5;background:var(--color-background);margin:0 calc(-1*var(--page-edge)) var(--space-item);padding:0 var(--space-tile);border-bottom:1px solid var(--color-line)}
+#jump a{flex:none;height:var(--size-touch);line-height:var(--size-touch);padding:0 var(--space-tile);color:var(--color-text-muted);text-decoration:none;white-space:nowrap}
+#jump a:hover,#jump [aria-current]{color:var(--color-text)}
+#jump a:focus-visible{outline-offset:-4px;border-radius:var(--space-tile)}
+#jump .sub{display:none}
+html{scroll-padding-top:64px}
+@media(min-width:1100px){
+  #kit{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--space-major)}
+  #jump{display:block;align-self:start;max-height:100dvh;overflow-y:auto;border:0;margin:0;padding:var(--space-tight) 0 var(--space-major)}
+  #jump a{display:block;padding:0;height:40px;line-height:40px}
+  #jump .sub{display:block;height:32px;line-height:32px;padding-left:var(--space-item);font-size:var(--text-label)}
+  html{scroll-padding-top:0}
+}
+
+/* colour */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(342px,100%),1fr));gap:0 var(--space-major);margin-top:var(--space-tile)}
+.swatch{display:grid;grid-template-columns:var(--size-touch) 1fr auto;column-gap:var(--space-item);align-items:center;padding:var(--space-tight) 0;border-top:1px solid var(--color-line)}
+.swatch>span:first-child{width:var(--size-touch);height:var(--size-touch);border-radius:var(--space-tile);background:var(--c);box-shadow:inset 0 0 0 1px var(--color-raised)}
+.swatch small,.toolrow small,.icons small{display:block;font-size:var(--text-label);line-height:var(--line-label);color:var(--color-text-muted)}
+.swatch>:last-child{text-align:right}
+.toolrow{max-width:560px;display:grid;grid-template-columns:minmax(0,1fr) 80px 80px;gap:var(--space-tile);align-items:center;padding:var(--space-tight) 0;border-top:1px solid var(--color-line)}
+.toolrow .chip{width:auto;height:56px;border-radius:var(--radius-control);display:grid;place-content:center;text-align:center;font-size:var(--text-label);line-height:var(--line-label)}
+.toolrow .chip:last-child{background:var(--fill);color:var(--color-on-fill)} .toolrow .chip.on{color:var(--tool);background:var(--color-surface)}
+.toolrow.head{border:0;height:auto;margin:0;font-size:var(--text-label);line-height:var(--line-label);color:var(--color-text-muted);text-align:center}
+
+/* type */
+.typerow{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-hair);padding:var(--space-item) 0;border-top:1px solid var(--color-line);align-items:center}
+@media(min-width:700px){.typerow{grid-template-columns:320px 1fr}}
+.digits{font-size:var(--text-title);line-height:var(--line-title);border-left:1px solid var(--color-control);width:max-content;position:relative;align-self:start}
+.digits::after{content:"";position:absolute;inset:0 0 0 auto;border-right:1px solid var(--color-control)}
+.digits span{display:block} .digits.loose{font-variant-numeric:proportional-nums}
+
+/* spacing */
+.marked{position:relative;--mark:#ffb3e0}
+.gap{position:absolute;background:color-mix(in srgb,var(--mark) 45%,transparent);outline:1px solid var(--mark);color:#fff;font-size:12px;line-height:12px;font-weight:500;display:grid;place-items:center;z-index:2;text-shadow:0 0 3px #000,0 0 2px #000}
+.gap.out b{position:absolute;left:calc(100% + 4px)}
+.gap b{font-weight:inherit}
+.steps li{display:grid;grid-template-columns:48px 48px 1fr;gap:var(--space-item);align-items:center;padding:var(--space-tight) 0;border-top:1px solid var(--color-line)}
+.steps li span:nth-child(2){height:var(--space-item);background:#ffb3e0}
+.double{zoom:2;width:171px} .double .tile{width:100%;height:108px}
+
+/* sizes */
+.measure{background:var(--color-surface);display:grid;place-content:center;text-align:center;color:var(--color-text-muted);font-size:var(--text-label)}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:var(--space-item) var(--space-tight)}
+.icons li{overflow-wrap:anywhere}
+
+/* parts stand alone here, so the screen around them is taken away */
+.fig>.tool,.part>.tool{padding:0;min-height:0;max-width:none;margin:0}
+.part>.tool:not(.c-check,.concert){background:var(--page);border-radius:var(--radius-tile);padding:var(--space-item) var(--page-edge);overflow:hidden} /* a piece of the page of its tool */
+.part>.tool:not(.c-check,.concert):has(>.bar:only-child){padding:0 var(--space-tile)}
+.part>.tool>.inst{height:320px;flex:none}
+.part>.tool>.inst:not(.plot){height:300px}
+.fig .slot,.fig .modes,.fig .auto{margin:0}
+.part>.tool>.low,.part>.tool>*{margin-top:0}
+.part>.tool>.bar{margin:0 calc(-1*var(--space-tile))}
+.fig .part>.act+.act{margin-top:var(--space-group)}
+.fig .hero{padding:0;display:block}
+.fig .row{border-top:0}
+.fig .sensors{overflow:visible;padding:0} .fig .head{margin-bottom:0}
+.solo{display:grid;gap:var(--space-group)}
+.solo .tile{height:var(--h,130px);width:100%}
+.pageswitch{width:100%}
+.fig .pageswitch{height:calc(var(--size-button) + 1px);padding:0}
+.fig .pageswitch::before{left:calc(100%*(.25 + .5*var(--at,0)) - 24px)}
+.screen{height:640px;border-radius:var(--radius-sheet);box-shadow:0 0 0 1px var(--color-line);overflow:hidden;--page-top:12px;--page-bottom:16px}
+.overlap{position:relative} .overlap .copy{position:absolute;inset:auto 0 0;z-index:2}
+/* a dialog drawn in the page, always in its phone form */
+.copy dialog{position:static;display:block;margin:0;max-width:none;max-height:none;border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;padding-bottom:var(--space-group);transition:none;opacity:1!important;transform:none!important}
+.copy dialog>:is(.act,.acts){position:static!important}
+.fig>.act{margin-top:var(--space-item);width:auto;height:var(--size-touch);padding:0 var(--space-group)} /* tries the part above it */
+/* whole screens and sheets keep the width of the phone */
+.fig:is(.wide,:has(.screen)){--w:390px!important}
+@media(max-width:480px){.fig:is(.wide,:has(.screen)){width:min(390px,100vw);margin-inline:calc(-1*var(--page-edge))} .fig:is(.wide,:has(.screen))>:is(figcaption,.act){margin-inline:var(--page-edge)} .fig .phone{margin:0!important}}
+#say{position:fixed;left:var(--page-edge);right:var(--page-edge);bottom:calc(var(--page-bottom) + var(--space-item));z-index:9;display:grid;justify-items:center;pointer-events:none}
+#say .msg{pointer-events:auto;cursor:pointer}
+/* rules in two columns: what, then how */
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:var(--space-item) var(--space-major);margin-top:var(--space-item)}
+.rules dt{font-weight:var(--weight-strong)} .rules dd{margin:0;color:var(--color-text-muted)}
+
+/* motion */
+.moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(342px,100%),1fr));gap:var(--space-major)}
+.move{display:flex;flex-direction:column;gap:var(--space-item);min-width:0}
+.move .stagebox{flex:1;display:grid;align-content:center;min-height:120px}
+.move>:is(.act,.acts) .act,.move>.act{height:var(--size-touch)}
+.move p{color:var(--color-text-muted)}
+.motion-head{max-width:342px;margin-bottom:var(--space-group)}
+
+/* frames: the drawing itself, on a real phone size */
+.phone{position:relative;width:min(390px,100vw);height:844px}
+.phone iframe{display:block;border:0;width:100%;height:100%;background:var(--color-background);box-shadow:0 0 0 1px var(--color-line)}
+.phone.small{width:273px;height:591px;margin:auto}
+.phone.small iframe{width:390px;height:844px;transform:scale(.7);transform-origin:0 0}
+@media(max-width:480px){.phone:not(.small){margin-inline:calc(-1*var(--page-edge))}}
+.pin{position:absolute;left:2px;width:20px;height:20px;margin-top:-10px;border-radius:50%;background:var(--color-text);color:var(--color-background);font-size:12px;line-height:20px;font-weight:500;text-align:center}
+.legend{list-style:none;padding:0}
+@media(max-width:480px){.shelf{column-gap:var(--space-tile)}}
+.legend li{display:grid;grid-template-columns:32px 1fr;align-items:center;min-height:var(--size-touch);border-top:1px solid var(--color-line)}
+.legend a{color:inherit;text-decoration:none;display:flex;align-items:center;gap:var(--space-item);min-height:var(--size-touch)}
+.legend b{font-weight:var(--weight-strong)}
+.legend a::after{content:"\e15f";font:20px MI;color:var(--color-control);margin-left:auto}
+.pairing{display:flex;flex-wrap:wrap;gap:var(--space-group) var(--space-section)}
+.pairing .legend{flex:1;max-width:440px;min-width:min(260px,100%);margin:0}
+#s-screens .screenpair{display:grid;gap:var(--space-major)}

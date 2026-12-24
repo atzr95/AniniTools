@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:aninitools/models/reporting_preferences.dart';
 import 'package:aninitools/views/privacy_dialog.dart';
+import 'package:aninitools/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,17 @@ void main() {
       },
     );
     await (await SharedPreferences.getInstance()).reload();
+  });
+
+  test('a missing sensor is not a crash, a bug near a sensor is', () {
+    expect(
+      isDeviceLimit(
+        PlatformException(code: 'NO_SENSOR', message: 'Sensor not found'),
+      ),
+      isTrue,
+    );
+    expect(isDeviceLimit(StateError('Bad pressure sensor state')), isFalse);
+    expect(isDeviceLimit(PlatformException(code: 'CHANNEL_ERROR')), isFalse);
   });
 
   test(
@@ -59,6 +72,24 @@ void main() {
       expect(applied, [false, true, true, false]);
     },
   );
+
+  test('a choice made while reports still start is applied last', () async {
+    final applied = <bool>[];
+    final firebase = Completer<void>();
+    final choice = ReportingPreferences(
+      await SharedPreferences.getInstance(),
+      apply: (value) async {
+        await firebase.future;
+        applied.add(value);
+      },
+    );
+    final started = choice.initialize();
+    final chosen = choice.setEnabled(true);
+    firebase.complete();
+    await Future.wait([started, chosen]);
+    expect(applied, [false, true]);
+    expect(choice.enabled, isTrue);
+  });
 
   test(
     'failed save restores reporting and does not invent saved consent',
@@ -121,8 +152,7 @@ void main() {
   test(
     'web and bundled policies contain the same English and Malay notices',
     () {
-      // The page wraps the text in headings, paragraphs and links,
-      // so compare the visible words only. Each block sits on its own line.
+      // The page has tags around the text, so compare the visible words only.
       String words(String text) => text
           .replaceAll(RegExp(r'<[^>]*>'), '')
           .replaceAll('&lt;', '<')
@@ -164,6 +194,7 @@ void main() {
         rootBundle.evict('assets/privacy/ms.txt');
         await rootBundle.loadString('assets/privacy/en.txt');
         await rootBundle.loadString('assets/privacy/ms.txt');
+        await rootBundle.loadString('pubspec.yaml');
       });
       await tester.pumpWidget(
         MaterialApp(
@@ -171,10 +202,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => PrivacyDialog(reporting: choice),
-                ),
+                onPressed: () => showAboutSheet(context, choice),
                 child: const Text('Open privacy'),
               ),
             ),
@@ -182,20 +210,41 @@ void main() {
         ),
       );
       await tester.tap(find.text('Open privacy'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        isFalse,
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchRow>(find.byType(SwitchRow)).value, isFalse);
       failWrites = true;
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(SwitchRow));
       await tester.pumpAndSettle();
       expect(find.textContaining('Could not change'), findsOneWidget);
       expect(choice.enabled, isFalse);
       failWrites = false;
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(SwitchRow));
       await tester.pumpAndSettle();
       expect(choice.enabled, isTrue);
+      failWrites = true;
+      await tester.tap(find.byType(SwitchRow));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not change'), findsOneWidget);
+      expect(tester.widget<SwitchRow>(find.byType(SwitchRow)).value, isTrue);
+      expect(choice.enabled, isTrue);
+      failWrites = false;
+
+      final version = RegExp(
+        r'^version: (.*)\+',
+        multiLine: true,
+      ).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!;
+      expect(find.text(version), findsOneWidget);
+      await tester.ensureVisible(find.text('What is shared'));
+      await tester.tap(find.text('What is shared'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Google receives'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Privacy policy'));
       await tester.tap(find.text('Privacy policy'));
       await tester.pump();
       await tester.runAsync(
@@ -210,9 +259,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byType(DropdownButton<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Bahasa Malaysia').last);
+      await tester.tap(find.text('Bahasa Malaysia'));
       await tester.pump();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -231,8 +278,13 @@ void main() {
         const Offset(0, -10000),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Close').last);
+      // A tap outside goes back to the choice first, the next one closes.
+      await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
+      expect(find.byType(SwitchRow), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutSheet), findsNothing);
       expect(choice.enabled, isTrue);
       expect(tester.takeException(), isNull);
     });

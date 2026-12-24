@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -12,7 +13,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
 import 'models/prefs.dart';
 import 'models/reporting_preferences.dart';
+import 'services/demo_sensors.dart';
+import 'services/review_service.dart';
+import 'theme/app_theme.dart';
+import 'views/compass/compass_screen.dart';
+import 'views/flashlight/concert_mode_screen.dart';
 import 'views/home_screen.dart';
+import 'views/sensors/sensor_check_screen.dart';
+import 'views/tools/location_screen.dart';
+import 'views/tools/tuner_screen.dart';
 import 'views/tools/spirit_level_screen.dart';
 import 'views/tools/metal_detector_screen.dart';
 import 'views/tools/decibel_meter_screen.dart';
@@ -21,51 +30,22 @@ import 'views/tools/vibration_analyzer_screen.dart';
 import 'views/tools/accelerometer_screen.dart';
 import 'viewmodels/sensor_viewmodel.dart';
 
-/// Filter errors to exclude expected sensor unavailability issues.
-/// Matches the error message only. The stack text is not checked: it holds
-/// file names like sensor_viewmodel.dart, which would hide real crashes there.
-bool _shouldReportError(dynamic error) {
-  final errorString = error.toString().toLowerCase();
-
-  // List of patterns to ignore (sensor-related errors)
-  final ignoredPatterns = [
-    'sensor',
-    'not available',
-    'unavailable',
-    'permission denied',
-    'magnetometer',
-    'gyroscope',
-    'accelerometer',
-    'proximity',
-    'pressure',
-    'barometer',
-    'location service',
-    'gps',
-  ];
-
-  // Check if error matches any ignored patterns
-  for (final pattern in ignoredPatterns) {
-    if (errorString.contains(pattern)) {
-      return false; // Don't report this error
-    }
-  }
-
-  return true; // Report all other errors
-}
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
-  // Initialize Firebase Analytics
-  FirebaseAnalytics analytics = FirebaseAnalytics.instance;
+  // Reports are optional, so the app opens before they start.
+  final firebase = WidgetsBinding.instance.waitUntilFirstFrameRasterized.then(
+    (_) =>
+        Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
+  );
   final reportingPrefs = await SharedPreferences.getInstance();
-  var previouslyEnabled = reportingPrefs.getBool('optional_app_reports') ?? false;
+  var previouslyEnabled =
+      reportingPrefs.getBool('optional_app_reports') ?? false;
   final reporting = ReportingPreferences(
     reportingPrefs,
     apply: (enabled) async {
+      await firebase;
+      final analytics = FirebaseAnalytics.instance;
       // Native defaults also keep collection off before Dart can read consent.
       await analytics.setConsent(
         analyticsStorageConsentGranted: enabled,
@@ -88,66 +68,103 @@ void main() async {
       previouslyEnabled = enabled;
     },
   );
-  try {
-    await reporting.initialize();
-  } catch (_) {
-    // Optional reports must not prevent the tools from opening.
-    if (kDebugMode) debugPrint('Could not apply the reporting choice');
-  }
+  final reportsReady = reporting
+      .initialize()
+      .catchError((_) {
+        if (kDebugMode) debugPrint('Could not apply the reporting choice');
+      })
+      .then((_) => firebase);
+  // Without Firebase there is nothing to send.
+  void report(VoidCallback send) =>
+      reportsReady.then((_) => send(), onError: (_) {});
 
-  // Initialize Firebase Crashlytics with error filtering
   FlutterError.onError = (errorDetails) {
-    // This handler replaces Flutter's default, which is what prints errors.
-    // In debug builds, print them again so layout overflows etc. stay visible.
+    // This handler replaces Flutter's default, which prints errors.
     if (kDebugMode) FlutterError.presentError(errorDetails);
-    // Filter out sensor-related errors
-    if (reporting.enabled && _shouldReportError(errorDetails.exception)) {
-      FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
+    if (reporting.enabled && !isDeviceLimit(errorDetails.exception)) {
+      report(
+        () =>
+            FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails),
+      );
     }
   };
 
-  // Pass all uncaught asynchronous errors to Crashlytics with filtering
   PlatformDispatcher.instance.onError = (error, stack) {
-    // Returning true below marks the error handled, which hides it. Print it in debug builds.
+    // Returning true below hides the error, so print it in debug builds.
     if (kDebugMode) debugPrint('Uncaught async error: $error\n$stack');
-    if (reporting.enabled && _shouldReportError(error)) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    if (reporting.enabled && !isDeviceLimit(error)) {
+      report(
+        () =>
+            FirebaseCrashlytics.instance.recordError(error, stack, fatal: true),
+      );
     }
     return true;
   };
 
-  // Initialize SharedPreferences
   await Prefs().init();
+  unawaited(ReviewService.recordSession());
 
-  // Set preferred orientations
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
 
+  if (kDebugMode && const bool.fromEnvironment('DEMO')) startDemoSensors();
+
   runApp(
     ChangeNotifierProvider.value(
       value: reporting,
-      child: AniniToolsApp(analytics: analytics),
+      child: AniniToolsApp(screenNames: _ScreenNames(report)),
     ),
   );
 }
 
-class AniniToolsApp extends StatelessWidget {
-  final FirebaseAnalytics analytics;
+/// Holds the screen names back until reports have started.
+class _ScreenNames extends NavigatorObserver {
+  _ScreenNames(this._report);
 
-  const AniniToolsApp({super.key, required this.analytics});
+  final void Function(VoidCallback send) _report;
+  late final _names = FirebaseAnalyticsObserver(
+    analytics: FirebaseAnalytics.instance,
+  );
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _report(() => _names.didPush(route, previousRoute));
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _report(() => _names.didPop(route, previousRoute));
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _report(() => _names.didReplace(newRoute: newRoute, oldRoute: oldRoute));
+}
+
+class AniniToolsApp extends StatelessWidget {
+  final NavigatorObserver screenNames;
+
+  const AniniToolsApp({super.key, required this.screenNames});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AniniTools',
       debugShowCheckedModeBanner: false,
-      // Dark only — there is no theme toggle in the app.
-      theme: _buildTheme(),
-      navigatorObservers: [FirebaseAnalyticsObserver(analytics: analytics)],
+      theme: appTheme(),
+      navigatorObservers: [screenNames, pageRoutes],
+      // Light status bar icons on every screen, as no screen has an AppBar.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(
+          systemNavigationBarColor: AppColors.background,
+        ),
+        child: child!,
+      ),
       home: const HomeScreen(),
+      // The paths also name the screens in the optional reports. Keep them.
       routes: {
+        '/compass': (_) => const CompassScreen(),
+        '/concert-mode': (_) => const ConcertModeScreen(),
         '/spirit-level': (_) =>
             _withSensors(const SpiritLevelScreen(), {'orientation'}),
         '/metal-detector': (_) =>
@@ -164,29 +181,27 @@ class AniniToolsApp extends StatelessWidget {
           'linearAcceleration',
           'gps',
         }),
+        '/my-location': (_) => _withSensors(const LocationScreen(), {'gps'}),
+        '/tuner': (_) => ChangeNotifierProvider(
+          // Faster than the default, so the needle follows the string.
+          create: (_) =>
+              SensorViewModel(updateEvery: const Duration(milliseconds: 50))
+                ..initialize(sensors: {'sound'}),
+          child: const TunerScreen(),
+        ),
+        '/sensor-check': (_) => ChangeNotifierProvider(
+          create: (_) => SensorViewModel()..resume(),
+          child: const SensorCheckScreen(),
+        ),
       },
     );
   }
 
-  /// Every tool screen consumes SensorViewModel. `create:` (not `.value`) so
-  /// the view model is disposed when the route pops instead of leaking sensors.
-  /// Safe even though the Sensors screen stays mounted underneath: the sensor
-  /// services start on their first stream listener and stop on their last, so
-  /// disposing this view model only drops its own subscriptions.
+  /// `create:`, not `.value`, so the view model is disposed when the route pops.
+  /// The sensors a screen below still listens to keep running.
   static Widget _withSensors(Widget child, Set<String> sensors) =>
       ChangeNotifierProvider(
         create: (_) => SensorViewModel()..initialize(sensors: sensors),
         child: child,
       );
-
-  ThemeData _buildTheme() {
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: Brightness.dark,
-      ),
-      appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
-    );
-  }
 }

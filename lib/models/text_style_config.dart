@@ -1,24 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Available text display styles for Concert Mode
-enum TextDisplayStyle {
-  normal,
-  ledMatrix,
-  neon,
-  sevenSegment,
-  pixel,
-  stadium,
-}
+enum TextDisplayStyle { normal, ledMatrix, neon, sevenSegment, pixel, stadium }
 
-// ============================================================================
-// LED Matrix Configuration
-// ============================================================================
-
-enum LEDDotSize {
-  small,
-  medium,
-  large,
-}
+enum LEDDotSize { small, medium, large }
 
 extension LEDDotSizeExtension on LEDDotSize {
   double get pixels {
@@ -44,11 +28,7 @@ extension LEDDotSizeExtension on LEDDotSize {
   }
 }
 
-enum LEDDotShape {
-  circle,
-  square,
-  roundedSquare,
-}
+enum LEDDotShape { circle, square, roundedSquare }
 
 extension LEDDotShapeExtension on LEDDotShape {
   String get displayName {
@@ -67,8 +47,7 @@ class LEDMatrixConfig {
   final LEDDotSize dotSize;
   final LEDDotShape dotShape;
   final double unlitOpacity;
-  final bool useEmojiColors; // Show emojis in their natural colors
-
+  final bool useEmojiColors;
   const LEDMatrixConfig({
     this.dotSize = LEDDotSize.medium,
     this.dotShape = LEDDotShape.circle,
@@ -91,11 +70,11 @@ class LEDMatrixConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'dotSize': dotSize.index,
-        'dotShape': dotShape.index,
-        'unlitOpacity': unlitOpacity,
-        'useEmojiColors': useEmojiColors,
-      };
+    'dotSize': dotSize.index,
+    'dotShape': dotShape.index,
+    'unlitOpacity': unlitOpacity,
+    'useEmojiColors': useEmojiColors,
+  };
 
   factory LEDMatrixConfig.fromJson(Map<String, dynamic> json) {
     return LEDMatrixConfig(
@@ -107,15 +86,7 @@ class LEDMatrixConfig {
   }
 }
 
-// ============================================================================
-// Neon Glow Configuration
-// ============================================================================
-
-enum NeonGlowIntensity {
-  subtle,
-  medium,
-  intense,
-}
+enum NeonGlowIntensity { subtle, medium, intense }
 
 extension NeonGlowIntensityExtension on NeonGlowIntensity {
   double get multiplier {
@@ -141,11 +112,7 @@ extension NeonGlowIntensityExtension on NeonGlowIntensity {
   }
 }
 
-enum NeonFlickerMode {
-  none,
-  subtle,
-  heavy,
-}
+enum NeonFlickerMode { none, subtle, heavy }
 
 extension NeonFlickerModeExtension on NeonFlickerMode {
   String get displayName {
@@ -175,45 +142,37 @@ class NeonGlowConfig {
 
   NeonGlowConfig copyWith({
     NeonGlowIntensity? intensity,
-    Color? glowColor,
-    bool clearGlowColor = false,
     NeonFlickerMode? flickerMode,
     bool? pulseGlow,
   }) {
     return NeonGlowConfig(
       intensity: intensity ?? this.intensity,
-      glowColor: clearGlowColor ? null : (glowColor ?? this.glowColor),
+      glowColor: glowColor,
       flickerMode: flickerMode ?? this.flickerMode,
       pulseGlow: pulseGlow ?? this.pulseGlow,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'intensity': intensity.index,
-        'glowColor': glowColor?.toARGB32(),
-        'flickerMode': flickerMode.index,
-        'pulseGlow': pulseGlow,
-      };
+    'intensity': intensity.index,
+    'glowColor': glowColor?.toARGB32(),
+    'flickerMode': flickerMode.index,
+    'pulseGlow': pulseGlow,
+  };
 
   factory NeonGlowConfig.fromJson(Map<String, dynamic> json) {
     return NeonGlowConfig(
       intensity: NeonGlowIntensity.values[json['intensity'] ?? 1],
-      glowColor:
-          json['glowColor'] != null ? Color(json['glowColor'] as int) : null,
+      glowColor: json['glowColor'] != null
+          ? Color(json['glowColor'] as int)
+          : null,
       flickerMode: NeonFlickerMode.values[json['flickerMode'] ?? 0],
       pulseGlow: json['pulseGlow'] ?? false,
     );
   }
 }
 
-// ============================================================================
-// Seven Segment Configuration
-// ============================================================================
-
-enum SegmentStyle {
-  sharp,
-  rounded,
-}
+enum SegmentStyle { sharp, rounded }
 
 extension SegmentStyleExtension on SegmentStyle {
   String get displayName {
@@ -226,11 +185,7 @@ extension SegmentStyleExtension on SegmentStyle {
   }
 }
 
-enum SegmentThickness {
-  thin,
-  normal,
-  thick,
-}
+enum SegmentThickness { thin, normal, thick }
 
 extension SegmentThicknessExtension on SegmentThickness {
   double get multiplier {
@@ -280,10 +235,10 @@ class SevenSegmentConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'style': style.index,
-        'thickness': thickness.index,
-        'offSegmentOpacity': offSegmentOpacity,
-      };
+    'style': style.index,
+    'thickness': thickness.index,
+    'offSegmentOpacity': offSegmentOpacity,
+  };
 
   factory SevenSegmentConfig.fromJson(Map<String, dynamic> json) {
     return SevenSegmentConfig(
@@ -294,16 +249,7 @@ class SevenSegmentConfig {
   }
 }
 
-// ============================================================================
-// Pixel/Retro Configuration (Phase 3)
-// ============================================================================
-
-enum PixelSize {
-  tiny,
-  small,
-  medium,
-  large,
-}
+enum PixelSize { tiny, small, medium, large }
 
 extension PixelSizeExtension on PixelSize {
   double get pixels {
@@ -365,12 +311,12 @@ class PixelRetroConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'pixelSize': pixelSize.index,
-        'showScanlines': showScanlines,
-        'scanlineOpacity': scanlineOpacity,
-        'showCrtCurve': showCrtCurve,
-        'chromaShift': chromaShift,
-      };
+    'pixelSize': pixelSize.index,
+    'showScanlines': showScanlines,
+    'scanlineOpacity': scanlineOpacity,
+    'showCrtCurve': showCrtCurve,
+    'chromaShift': chromaShift,
+  };
 
   factory PixelRetroConfig.fromJson(Map<String, dynamic> json) {
     return PixelRetroConfig(
@@ -383,28 +329,19 @@ class PixelRetroConfig {
   }
 }
 
-// ============================================================================
-// Stadium Bulb Configuration (Phase 3)
-// ============================================================================
-
-enum BulbSize {
-  small,
-  medium,
-  large,
-  extraLarge,
-}
+enum BulbSize { small, medium, large, extraLarge }
 
 extension BulbSizeExtension on BulbSize {
   double get pixels {
     switch (this) {
       case BulbSize.small:
-        return 16.0;  // Much larger than LED (was 8)
+        return 16.0;
       case BulbSize.medium:
-        return 24.0;  // (was 12)
+        return 24.0;
       case BulbSize.large:
-        return 32.0;  // (was 16)
+        return 32.0;
       case BulbSize.extraLarge:
-        return 40.0;  // (was 20)
+        return 40.0;
     }
   }
 
@@ -422,11 +359,7 @@ extension BulbSizeExtension on BulbSize {
   }
 }
 
-enum BulbSpacing {
-  tight,
-  normal,
-  wide,
-}
+enum BulbSpacing { tight, normal, wide }
 
 extension BulbSpacingExtension on BulbSpacing {
   double get pixels {
@@ -458,17 +391,17 @@ class StadiumBulbConfig {
   final double unlitOpacity;
   final bool showGlow;
   final double glowIntensity;
-  final bool showSocket;  // Show metallic socket around bulbs
-  final bool warmTint;    // Add warm incandescent tint
+  final bool showSocket;
+  final bool warmTint;
 
   const StadiumBulbConfig({
     this.bulbSize = BulbSize.medium,
     this.bulbSpacing = BulbSpacing.normal,
     this.unlitOpacity = 0.1,
     this.showGlow = true,
-    this.glowIntensity = 0.8,  // Higher default glow
-    this.showSocket = true,    // Show sockets by default
-    this.warmTint = true,      // Warm incandescent look
+    this.glowIntensity = 0.8,
+    this.showSocket = true,
+    this.warmTint = true,
   });
 
   StadiumBulbConfig copyWith({
@@ -492,14 +425,14 @@ class StadiumBulbConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'bulbSize': bulbSize.index,
-        'bulbSpacing': bulbSpacing.index,
-        'unlitOpacity': unlitOpacity,
-        'showGlow': showGlow,
-        'glowIntensity': glowIntensity,
-        'showSocket': showSocket,
-        'warmTint': warmTint,
-      };
+    'bulbSize': bulbSize.index,
+    'bulbSpacing': bulbSpacing.index,
+    'unlitOpacity': unlitOpacity,
+    'showGlow': showGlow,
+    'glowIntensity': glowIntensity,
+    'showSocket': showSocket,
+    'warmTint': warmTint,
+  };
 
   factory StadiumBulbConfig.fromJson(Map<String, dynamic> json) {
     return StadiumBulbConfig(

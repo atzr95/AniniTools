@@ -6,131 +6,148 @@ import '../../data/bitmap_fonts.dart';
 import '../../models/text_style_config.dart';
 import 'gradient_color.dart';
 
-/// CustomPainter that renders text as theatrical marquee bulbs.
-/// Distinctly different from LED Matrix - these are big, glowing incandescent-style bulbs.
+/// The parts of a bulb, from back to front. Only [light] has its colour.
+enum BulbLayer { socket, light, shine }
+
 class StadiumBulbPainter extends CustomPainter {
   final String text;
   final Color primaryColor;
   final List<Color>? gradientColors;
   final StadiumBulbConfig config;
 
+  /// As in LEDMatrixPainter.
+  final double minScale;
+
+  /// Null draws all of them.
+  final BulbLayer? layer;
+
   StadiumBulbPainter({
     required this.text,
     required this.primaryColor,
     this.gradientColors,
     required this.config,
+    this.minScale = .2,
+    this.layer,
   });
+
+  /// One layer in white, which takes its colours from [lightIn].
+  StadiumBulbPainter only(BulbLayer layer) => StadiumBulbPainter(
+    text: text,
+    primaryColor: Colors.white,
+    config: config,
+    minScale: minScale,
+    layer: layer,
+  );
+
+  static const _charSpacing = 2; // bulbs
+  static const _widthShare = 0.95;
+
+  late final _glyphs = BitmapFonts.glyphs(text);
+  late final _textWidthBulbs =
+      _glyphs.length * BitmapFonts.charWidth +
+      (_glyphs.length - 1) * _charSpacing;
+  late final double _socketPadding = config.showSocket
+      ? config.bulbSize.pixels * 0.15
+      : 0;
+  late final _totalBulbSize =
+      config.bulbSize.pixels + config.bulbSpacing.pixels + _socketPadding;
+  late final _textWidthPx =
+      _textWidthBulbs * _totalBulbSize - config.bulbSpacing.pixels;
+
+  /// A long text passes the edges of a canvas that is narrower than this.
+  double get leastWidth => _textWidthPx * minScale / _widthShare;
+
+  ({double radius, double each, double left, double top}) _placeIn(Size size) {
+    final textHeightPx =
+        BitmapFonts.charHeight * _totalBulbSize - config.bulbSpacing.pixels;
+    final scale = math
+        .min(
+          size.width * _widthShare / _textWidthPx,
+          size.height * 0.8 / textHeightPx,
+        )
+        .clamp(minScale, 2.0);
+    return (
+      radius: config.bulbSize.pixels * scale / 2,
+      each: _totalBulbSize * scale,
+      left: (size.width - _textWidthPx * scale) / 2,
+      top: (size.height - textHeightPx * scale) / 2,
+    );
+  }
+
+  /// How far the glow can pass the edges of a canvas of [size].
+  double glowIn(Size size) => config.showGlow ? _placeIn(size).radius * 5 : 0;
+
+  Color _colorAt(int charIndex, int col, {required bool isLit}) {
+    final gradient = gradientColors;
+    final color = gradient != null && gradient.length >= 2
+        ? getGradientColor(
+            (charIndex * BitmapFonts.charWidth + col) / (_textWidthBulbs - 1),
+            gradient,
+          )
+        : primaryColor;
+    return config.warmTint && isLit ? _applyWarmTint(color) : color;
+  }
+
+  /// The colours for a white [BulbLayer.light] over the whole [stage].
+  Shader lightIn(Rect stage) {
+    final place = _placeIn(stage.size);
+    final colors = <Color>[], stops = <double>[];
+    for (var charIndex = 0; charIndex < _glyphs.length; charIndex++) {
+      for (var col = 0; col < BitmapFonts.charWidth; col++) {
+        final column = charIndex * (BitmapFonts.charWidth + _charSpacing) + col;
+        colors.add(_colorAt(charIndex, col, isLit: true));
+        stops.add(
+          (place.left + column * place.each + place.radius) / stage.width,
+        );
+      }
+    }
+    return LinearGradient(
+      colors: colors.isEmpty ? [primaryColor, primaryColor] : colors,
+      stops: colors.isEmpty ? null : stops,
+    ).createShader(stage);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final glyphs = BitmapFonts.glyphs(text);
-    if (glyphs.isEmpty) return;
+    if (_glyphs.isEmpty) return;
+    final (:radius, :each, :left, :top) = _placeIn(size);
+    bool draws(BulbLayer part) => layer == null || layer == part;
 
-    final bulbSize = config.bulbSize.pixels;
-    final spacing = config.bulbSpacing.pixels;
-    // Add extra spacing for sockets
-    final socketPadding = config.showSocket ? bulbSize * 0.15 : 0;
-    final totalBulbSize = bulbSize + spacing + socketPadding;
-
-    // Calculate character dimensions in bulbs
-    const charWidth = BitmapFonts.charWidth;
-    const charHeight = BitmapFonts.charHeight;
-    const charSpacing = 2; // More spacing between characters for marquee look
-
-    // Calculate total text width in bulbs
-    final textWidthBulbs =
-        glyphs.length * charWidth + (glyphs.length - 1) * charSpacing;
-    final textHeightBulbs = charHeight;
-
-    // Calculate pixel dimensions
-    final textWidthPx = textWidthBulbs * totalBulbSize - spacing;
-    final textHeightPx = textHeightBulbs * totalBulbSize - spacing;
-
-    // Calculate scale to fit within available space with padding
-    final availableWidth = size.width * 0.95;
-    final availableHeight = size.height * 0.8;
-    final scaleX = availableWidth / textWidthPx;
-    final scaleY = availableHeight / textHeightPx;
-    final scale = math.min(scaleX, scaleY);
-
-    // Clamp scale to reasonable bounds
-    final finalScale = scale.clamp(0.2, 2.0);
-
-    // Calculate scaled dimensions
-    final scaledBulbSize = bulbSize * finalScale;
-    final scaledSpacing = spacing * finalScale;
-    final scaledSocketPadding = socketPadding * finalScale;
-    final scaledTotalBulbSize =
-        scaledBulbSize + scaledSpacing + scaledSocketPadding;
-
-    // Calculate starting position (centered)
-    final scaledTextWidth =
-        textWidthBulbs * scaledTotalBulbSize - scaledSpacing;
-    final scaledTextHeight =
-        textHeightBulbs * scaledTotalBulbSize - scaledSpacing;
-    final startX = (size.width - scaledTextWidth) / 2;
-    final startY = (size.height - scaledTextHeight) / 2;
-
-    // Draw each character
-    double charStartX = startX;
-    for (int charIndex = 0; charIndex < glyphs.length; charIndex++) {
-      final char = glyphs[charIndex];
-
-      for (int row = 0; row < charHeight; row++) {
-        for (int col = 0; col < charWidth; col++) {
-          final isLit = BitmapFonts.isDotLit(char, row, col);
-          final bulbX = charStartX + col * scaledTotalBulbSize;
-          final bulbY = startY + row * scaledTotalBulbSize;
-          final bulbCenter = Offset(
-            bulbX + scaledBulbSize / 2,
-            bulbY + scaledBulbSize / 2,
+    for (var charIndex = 0; charIndex < _glyphs.length; charIndex++) {
+      final charLeft =
+          left + charIndex * (BitmapFonts.charWidth + _charSpacing) * each;
+      for (var row = 0; row < BitmapFonts.charHeight; row++) {
+        for (var col = 0; col < BitmapFonts.charWidth; col++) {
+          final isLit = BitmapFonts.isDotLit(_glyphs[charIndex], row, col);
+          final center = Offset(
+            charLeft + col * each + radius,
+            top + row * each + radius,
           );
-          final bulbRadius = scaledBulbSize / 2;
-
-          // Determine color with optional warm tint
-          Color bulbColor;
-          if (gradientColors != null && gradientColors!.length >= 2) {
-            final gradientPos =
-                (charIndex * charWidth + col) / (textWidthBulbs - 1);
-            bulbColor = getGradientColor(gradientPos, gradientColors!);
-          } else {
-            bulbColor = primaryColor;
+          if (config.showSocket && draws(BulbLayer.socket)) {
+            _drawSocket(canvas, center, radius, isLit);
           }
-
-          // Apply warm incandescent tint if enabled
-          if (config.warmTint && isLit) {
-            bulbColor = _applyWarmTint(bulbColor);
-          }
-
-          // Draw socket first (behind bulb)
-          if (config.showSocket) {
-            _drawSocket(canvas, bulbCenter, bulbRadius, isLit);
-          }
-
-          if (isLit) {
-            // Draw glow effect if enabled (larger, softer glow)
-            if (config.showGlow) {
-              _drawGlow(canvas, bulbCenter, bulbRadius, bulbColor);
+          if (draws(BulbLayer.light)) {
+            final color = _colorAt(charIndex, col, isLit: isLit);
+            if (isLit) {
+              if (config.showGlow) _drawGlow(canvas, center, radius, color);
+              canvas.drawCircle(center, radius * 0.9, Paint()..color = color);
+            } else {
+              _drawUnlitBulb(canvas, center, radius, color);
             }
-
-            // Draw the lit bulb with enhanced 3D effect
-            _drawLitBulb(canvas, bulbCenter, bulbRadius, bulbColor);
-          } else {
-            // Draw unlit bulb
-            _drawUnlitBulb(canvas, bulbCenter, bulbRadius, bulbColor);
+          }
+          if (draws(BulbLayer.shine)) {
+            isLit
+                ? _drawShine(canvas, center, radius)
+                : _drawUnlitShine(canvas, center, radius);
           }
         }
       }
-
-      charStartX += (charWidth + charSpacing) * scaledTotalBulbSize;
     }
   }
 
   Color _applyWarmTint(Color color) {
-    // Shift color towards warm incandescent (add orange/yellow)
     final hsl = HSLColor.fromColor(color);
-    // Slightly shift hue towards warm and increase saturation
-    final warmHue = (hsl.hue + 15) % 360; // Shift towards orange
+    final warmHue = (hsl.hue + 15) % 360;
     final warmSaturation = (hsl.saturation * 1.1).clamp(0.0, 1.0);
     final warmLightness = (hsl.lightness * 1.05).clamp(0.0, 1.0);
     return hsl
@@ -143,7 +160,6 @@ class StadiumBulbPainter extends CustomPainter {
   void _drawSocket(Canvas canvas, Offset center, double radius, bool isLit) {
     final socketRadius = radius * 1.2;
 
-    // Outer metallic ring
     final outerRingPaint = Paint()
       ..style = PaintingStyle.fill
       ..shader = RadialGradient(
@@ -159,13 +175,11 @@ class StadiumBulbPainter extends CustomPainter {
 
     canvas.drawCircle(center, socketRadius, outerRingPaint);
 
-    // Inner socket ring (darker)
     final innerRingPaint = Paint()
       ..style = PaintingStyle.fill
       ..color = Colors.grey.shade900;
     canvas.drawCircle(center, radius * 1.05, innerRingPaint);
 
-    // Socket base (where bulb sits)
     final basePaint = Paint()
       ..style = PaintingStyle.fill
       ..color = isLit ? Colors.grey.shade800 : Colors.grey.shade900;
@@ -173,7 +187,6 @@ class StadiumBulbPainter extends CustomPainter {
   }
 
   void _drawGlow(Canvas canvas, Offset center, double radius, Color color) {
-    // Multiple layers of glow for soft, diffuse light
     final glowLayers = [
       (radius * 2.5, 0.15 * config.glowIntensity),
       (radius * 2.0, 0.25 * config.glowIntensity),
@@ -189,20 +202,21 @@ class StadiumBulbPainter extends CustomPainter {
     }
   }
 
-  void _drawLitBulb(Canvas canvas, Offset center, double radius, Color color) {
+  /// Makes a flat lit bulb round: white at the top left, dark at the edge.
+  void _drawShine(Canvas canvas, Offset center, double radius) {
     final paint = Paint()..style = PaintingStyle.fill;
 
-    // Glass bulb with strong 3D dome effect
     final gradient = RadialGradient(
       center: const Alignment(-0.4, -0.4),
       radius: 0.9,
       colors: [
-        Color.lerp(color, Colors.white, 0.6)!, // Bright hotspot
-        Color.lerp(color, Colors.white, 0.3)!,
-        color,
-        Color.lerp(color, Colors.black, 0.2)!,
+        Colors.white.withValues(alpha: 0.6),
+        Colors.white.withValues(alpha: 0.3),
+        Colors.white.withValues(alpha: 0),
+        Colors.black.withValues(alpha: 0),
+        Colors.black.withValues(alpha: 0.2),
       ],
-      stops: const [0.0, 0.2, 0.6, 1.0],
+      stops: const [0.0, 0.2, 0.6, 0.6, 1.0],
     );
 
     paint.shader = gradient.createShader(
@@ -210,7 +224,6 @@ class StadiumBulbPainter extends CustomPainter {
     );
     canvas.drawCircle(center, radius * 0.9, paint);
 
-    // Bright highlight (specular reflection)
     final highlightPaint = Paint()
       ..style = PaintingStyle.fill
       ..color = Colors.white.withValues(alpha: 0.7);
@@ -220,7 +233,6 @@ class StadiumBulbPainter extends CustomPainter {
       highlightPaint,
     );
 
-    // Secondary smaller highlight
     final highlight2Paint = Paint()
       ..style = PaintingStyle.fill
       ..color = Colors.white.withValues(alpha: 0.4);
@@ -230,7 +242,6 @@ class StadiumBulbPainter extends CustomPainter {
       highlight2Paint,
     );
 
-    // Subtle glass edge reflection
     final edgePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = radius * 0.08
@@ -252,7 +263,6 @@ class StadiumBulbPainter extends CustomPainter {
   ) {
     final paint = Paint()..style = PaintingStyle.fill;
 
-    // Dark unlit bulb with subtle 3D
     final gradient = RadialGradient(
       center: const Alignment(-0.3, -0.3),
       radius: 0.9,
@@ -268,8 +278,9 @@ class StadiumBulbPainter extends CustomPainter {
       Rect.fromCircle(center: center, radius: radius),
     );
     canvas.drawCircle(center, radius * 0.9, paint);
+  }
 
-    // Very subtle glass reflection even when off
+  void _drawUnlitShine(Canvas canvas, Offset center, double radius) {
     final reflectPaint = Paint()
       ..style = PaintingStyle.fill
       ..color = Colors.white.withValues(alpha: 0.05);
@@ -285,6 +296,8 @@ class StadiumBulbPainter extends CustomPainter {
     return text != oldDelegate.text ||
         primaryColor != oldDelegate.primaryColor ||
         gradientColors != oldDelegate.gradientColors ||
-        config != oldDelegate.config;
+        config != oldDelegate.config ||
+        minScale != oldDelegate.minScale ||
+        layer != oldDelegate.layer;
   }
 }

@@ -6,69 +6,68 @@ import '../../data/bitmap_fonts.dart';
 import '../../models/text_style_config.dart';
 import 'gradient_color.dart';
 
-/// CustomPainter that renders text as blocky pixels with retro effects.
 class PixelRetroPainter extends CustomPainter {
   final String text;
   final Color primaryColor;
   final List<Color>? gradientColors;
   final PixelRetroConfig config;
 
+  /// As in LEDMatrixPainter.
+  final double minScale;
+
   PixelRetroPainter({
     required this.text,
     required this.primaryColor,
     this.gradientColors,
     required this.config,
+    this.minScale = .5,
   });
+
+  static const _charSpacing = 1; // font pixels
+  static const _widthShare = .95;
+
+  late final _glyphs = BitmapFonts.glyphs(text);
+  late final _textWidthPixels =
+      _glyphs.length * (BitmapFonts.charWidth + _charSpacing) - _charSpacing;
+
+  /// A long text passes the edges of a canvas that is narrower than this.
+  double get leastWidth =>
+      _textWidthPixels * config.pixelSize.pixels * minScale / _widthShare;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final glyphs = BitmapFonts.glyphs(text);
+    final glyphs = _glyphs;
     if (glyphs.isEmpty) return;
 
     final pixelSize = config.pixelSize.pixels;
 
-    // Calculate character dimensions in pixels
     const charWidth = BitmapFonts.charWidth;
     const charHeight = BitmapFonts.charHeight;
-    const charSpacing = 1; // Pixels between characters
+    const charSpacing = _charSpacing;
 
-    // Calculate total text width in pixels
-    final textWidthPixels =
-        glyphs.length * charWidth + (glyphs.length - 1) * charSpacing;
+    final textWidthPixels = _textWidthPixels;
     final textHeightPixels = charHeight;
 
-    // Calculate pixel dimensions
     final textWidthPx = textWidthPixels * pixelSize;
     final textHeightPx = textHeightPixels * pixelSize;
 
-    // Calculate scale to fit within available space with padding
-    final availableWidth = size.width * 0.95;
+    final availableWidth = size.width * _widthShare;
     final availableHeight = size.height * 0.8;
     final scaleX = availableWidth / textWidthPx;
     final scaleY = availableHeight / textHeightPx;
     final scale = math.min(scaleX, scaleY);
 
-    // Clamp scale to reasonable bounds
-    final finalScale = scale.clamp(0.5, 4.0);
+    final finalScale = scale.clamp(minScale, 4.0);
 
-    // Calculate scaled dimensions
     final scaledPixelSize = pixelSize * finalScale;
 
-    // Calculate starting position (centered)
     final scaledTextWidth = textWidthPixels * scaledPixelSize;
     final scaledTextHeight = textHeightPixels * scaledPixelSize;
     final startX = (size.width - scaledTextWidth) / 2;
     final startY = (size.height - scaledTextHeight) / 2;
 
-    // Draw CRT curve effect (vignette) if enabled
-    if (config.showCrtCurve) {
-      _drawCrtCurve(canvas, size);
-    }
-
-    // Prepare paint
     final pixelPaint = Paint()..style = PaintingStyle.fill;
 
-    // Draw each character
     double charStartX = startX;
     for (int charIndex = 0; charIndex < glyphs.length; charIndex++) {
       final char = glyphs[charIndex];
@@ -81,7 +80,6 @@ class PixelRetroPainter extends CustomPainter {
             final pixelX = charStartX + col * scaledPixelSize;
             final pixelY = startY + row * scaledPixelSize;
 
-            // Determine color
             Color pixelColor;
             if (gradientColors != null && gradientColors!.length >= 2) {
               final gradientPos =
@@ -91,7 +89,6 @@ class PixelRetroPainter extends CustomPainter {
               pixelColor = primaryColor;
             }
 
-            // Apply chroma shift effect if enabled
             if (config.chromaShift) {
               _drawChromaShiftPixel(
                 canvas,
@@ -113,11 +110,6 @@ class PixelRetroPainter extends CustomPainter {
 
       charStartX += (charWidth + charSpacing) * scaledPixelSize;
     }
-
-    // Draw scanlines overlay if enabled
-    if (config.showScanlines) {
-      _drawScanlines(canvas, size);
-    }
   }
 
   void _drawChromaShiftPixel(
@@ -128,9 +120,8 @@ class PixelRetroPainter extends CustomPainter {
     Color color,
   ) {
     final paint = Paint()..style = PaintingStyle.fill;
-    final shift = size * 0.15; // Amount of RGB shift
+    final shift = size * 0.15;
 
-    // Red channel (shifted left)
     paint.color = Color.fromARGB(
       (color.a * 255).round(),
       255,
@@ -139,7 +130,6 @@ class PixelRetroPainter extends CustomPainter {
     ).withValues(alpha: 0.7);
     canvas.drawRect(Rect.fromLTWH(x - shift, y, size, size), paint);
 
-    // Green channel (center)
     paint.color = Color.fromARGB(
       (color.a * 255).round(),
       0,
@@ -148,7 +138,6 @@ class PixelRetroPainter extends CustomPainter {
     ).withValues(alpha: 0.7);
     canvas.drawRect(Rect.fromLTWH(x, y, size, size), paint);
 
-    // Blue channel (shifted right)
     paint.color = Color.fromARGB(
       (color.a * 255).round(),
       0,
@@ -157,9 +146,30 @@ class PixelRetroPainter extends CustomPainter {
     ).withValues(alpha: 0.7);
     canvas.drawRect(Rect.fromLTWH(x + shift, y, size, size), paint);
 
-    // Main color overlay
     paint.color = color.withValues(alpha: 0.5);
     canvas.drawRect(Rect.fromLTWH(x, y, size, size), paint);
+  }
+
+  @override
+  bool shouldRepaint(PixelRetroPainter oldDelegate) {
+    return text != oldDelegate.text ||
+        primaryColor != oldDelegate.primaryColor ||
+        gradientColors != oldDelegate.gradientColors ||
+        minScale != oldDelegate.minScale ||
+        config != oldDelegate.config;
+  }
+}
+
+/// The glass of the old TV. It stands still while the text moves behind it.
+class PixelScreenPainter extends CustomPainter {
+  const PixelScreenPainter(this.config);
+
+  final PixelRetroConfig config;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (config.showScanlines) _drawScanlines(canvas, size);
+    if (config.showCrtCurve) _drawCrtCurve(canvas, size);
   }
 
   void _drawScanlines(Canvas canvas, Size size) {
@@ -167,7 +177,6 @@ class PixelRetroPainter extends CustomPainter {
       ..style = PaintingStyle.fill
       ..color = Colors.black.withValues(alpha: config.scanlineOpacity);
 
-    // Draw horizontal scanlines across the entire width
     final scanlineHeight = 1.0;
     final scanlineSpacing = 3.0;
 
@@ -180,7 +189,6 @@ class PixelRetroPainter extends CustomPainter {
   }
 
   void _drawCrtCurve(Canvas canvas, Size size) {
-    // Create a radial gradient vignette effect
     final center = Offset(size.width / 2, size.height / 2);
     final radius = math.max(size.width, size.height) * 0.7;
 
@@ -198,10 +206,5 @@ class PixelRetroPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PixelRetroPainter oldDelegate) {
-    return text != oldDelegate.text ||
-        primaryColor != oldDelegate.primaryColor ||
-        gradientColors != oldDelegate.gradientColors ||
-        config != oldDelegate.config;
-  }
+  bool shouldRepaint(PixelScreenPainter old) => config != old.config;
 }

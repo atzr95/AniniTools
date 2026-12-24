@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AniniTools design</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app/tokens.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:var(--space-group);background:var(--color-background);color:var(--color-text);font:var(--text-body)/var(--line-body) var(--font);display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-section)}
+  iframe{display:block;width:390px;max-width:100%;height:844px;border:0;border-radius:var(--radius-sheet);box-shadow:0 0 0 1px var(--color-line)}
+  header{flex:1;min-width:min(342px,100%);max-width:560px}
+  h1{font-size:var(--text-title);line-height:var(--line-title);font-weight:var(--weight-strong);margin:0 0 var(--space-item)}
+  h2{font-size:var(--text-label);line-height:var(--line-label);font-weight:var(--weight-normal);color:var(--color-text-muted);margin:var(--space-group) 0 var(--space-tight)}
+  nav{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
+  button{font:inherit;color:inherit;background:var(--color-surface);border:0;border-radius:var(--radius-control);min-height:var(--size-touch);padding:0 var(--space-item);cursor:pointer}
+  button[aria-pressed=true]{background:var(--color-raised);color:var(--color-light)}
+  :focus-visible{outline:2px solid var(--color-text);outline-offset:2px}
+  a{color:var(--color-light);display:inline-block;padding:var(--space-tile) 0;margin-right:var(--space-group)}
+  @media(max-width:480px){iframe{width:100vw;max-width:none;margin:0 calc(-1*var(--space-group));border-radius:0}} /* the real width of the phone */
+</style>
+</head>
+<body>
+<header>
+  <h1>AniniTools design</h1>
+  <a href="kit/">Design kit</a><a href="app/" id="full">App in the full window</a>
+  <h2>Screens</h2><nav aria-label="Screens"></nav>
+  <h2>States</h2><nav aria-label="States"></nav>
+</header>
+<iframe title="The app, clickable"></iframe>
+<script>
+  // Each button opens the app fresh on one route of app/app.js.
+  const routes = [
+    {home:'Light', sensors:'Sensors', level:'Spirit level', compass:'Compass', concert:'Concert mode', magnetic:'Magnetic field', mic:'Microphone level', altitude:'Altitude calculator', tuner:'Tuner', vibration:'Vibration analyzer', location:'My location', acceleration:'Acceleration meter', check:'Sensor check'},
+    {'light-on':'Strobe on', 'screen-light':'Screen light', 'red-light':'Red light', stage:'Concert running', 'level-ok':'Level reached', 'sensors-off':'No permissions', 'mic-gate':'Microphone off', 'tuner-low':'Tuner, too low', 'tuner-quiet':'Tuner, no tone', 'tuner-off':'Tuner, microphone off', 'location-off':'Location off', 'check-missing':'Sensors missing'}]
+  const frame = document.querySelector('iframe'), buttons = []
+  function show(route) {
+    for (const b of buttons) b.ariaPressed = b.dataset.route === route
+    document.querySelector('#full').href = `app/#${route}`
+    frame.src = `app/index.html?open=${route}#${route}` // a new query loads the page again
+  }
+  document.querySelectorAll('nav').forEach((nav, i) => {
+    for (const [route, name] of Object.entries(routes[i])) {
+      const b = document.createElement('button')
+      b.dataset.route = route
+      b.textContent = name
+      b.onclick = () => show(route)
+      nav.append(b)
+      buttons.push(b)
+    }
+  })
+  show('home')
+</script>
+</body>
+</html>

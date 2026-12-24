@@ -3,15 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:proximity_sensor/proximity_sensor.dart';
 
-/// Service for monitoring proximity sensor
-/// Singleton pattern ensures only one instance exists
 class ProximityService {
   static final ProximityService _instance = ProximityService._internal();
   factory ProximityService() => _instance;
   ProximityService._internal();
 
   StreamSubscription? _subscription;
-  // Controller owns the platform subscription — see AccelerometerService.
   late final _controller = StreamController<bool>.broadcast(
     onListen: _start,
     onCancel: _stop,
@@ -23,7 +20,7 @@ class ProximityService {
     try {
       _subscription = ProximitySensor.events.listen(
         (event) {
-          // ProximitySensor returns distance, convert to near/far
+          // The plugin sends 1 for near and 0 for far, not a distance.
           _controller.add(event > 0);
         },
         onError: (error) {

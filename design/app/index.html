@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AniniTools</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- The two pages stay loaded under a tool, so going back finds the same page and scroll place. -->
+<main id="home">
+  <div id="pager">
+    <section class="page light" aria-label="Light"></section>
+    <section class="page sensors" aria-label="Sensors"></section>
+  </div>
+  <nav id="switch" aria-label="Pages"><button data-page="0">Light</button><button data-page="1">Sensors</button></nav>
+</main>
+<div id="over"></div>
+<dialog id="dlg"></dialog>
+<script src="instruments.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

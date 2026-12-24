@@ -1,14 +1,14 @@
 Notis Privasi AniniTools
-Dikemas kini: 17 November 2026
+Dikemas kini: 23 Disember 2026
 
 Pihak yang bertanggungjawab
 Anthony, yang menggunakan nama perniagaan Anini di Malaysia, menyediakan AniniTools. Hubungi: aniniwtf@gmail.com. Notis ini meliputi aplikasi serta notis privasinya dalam bahasa Inggeris dan Bahasa Malaysia. Notis ini menerangkan aplikasi yang dikemas kini ini; versi lama mungkin menghantar laporan penggunaan dan kerosakan secara automatik.
 
 Pilihan anda
-Laporan penggunaan dan kerosakan pilihan dimatikan sehingga anda menghidupkan Share optional app reports dalam Privacy & data (butang perisai pada skrin Flash). Semua alat boleh digunakan apabila laporan dimatikan. Anda boleh mematikannya semula di tempat yang sama pada bila-bila masa. Tindakan ini menghentikan laporan baharu dan meminta pemadaman laporan kerosakan yang belum dihantar dari peranti ini. Laporan yang telah dihantar kepada Google tidak dipadamkan oleh tindakan ini. Kebenaran sensor peranti adalah berasingan daripada pilihan laporan ini.
+Laporan penggunaan dan kerosakan pilihan dimatikan sehingga anda menghidupkan Share optional app reports dalam Privacy & data (butang maklumat di bahagian atas skrin Sensors, atau butang perisai pada skrin Flash sehingga versi 1.1.10). Semua alat boleh digunakan apabila laporan dimatikan. Anda boleh mematikannya semula di tempat yang sama pada bila-bila masa. Tindakan ini menghentikan laporan baharu dan meminta pemadaman laporan kerosakan yang belum dihantar dari peranti ini. Laporan yang telah dihantar kepada Google tidak dipadamkan oleh tindakan ini. Kebenaran sensor peranti adalah berasingan daripada pilihan laporan ini.
 
 Maklumat yang digunakan pada peranti
-Aplikasi membaca sampel mikrofon untuk aras isyarat rakaman, pic dan lampu mengikut rentak. Lokasi digunakan untuk koordinat, altitud dan kelajuan. Bacaan gerakan, medan magnet, tekanan, jarak, cahaya dan bateri digunakan untuk alat yang tersedia. Lampu kamera digunakan sebagai lampu suluh. Fungsi ini bergantung pada peranti dan kebenaran yang anda berikan. Aplikasi tidak memuat naik audio mikrofon mentah, koordinat GPS, sejarah sensor, mesej Concert atau kegemaran kepada kami. Laporan pilihan boleh mengandungi nama skrin, tetapi bukan kandungan yang anda taip.
+Aplikasi membaca sampel mikrofon untuk aras isyarat rakaman, pic dan lampu mengikut rentak. Lokasi digunakan untuk koordinat, altitud dan kelajuan. Bacaan gerakan, medan magnet, tekanan, jarak dan bateri digunakan untuk alat yang tersedia. Lampu kamera digunakan sebagai lampu suluh. Fungsi ini bergantung pada peranti dan kebenaran yang anda berikan. Aplikasi tidak memuat naik audio mikrofon mentah, koordinat GPS, sejarah sensor, mesej Concert atau kegemaran kepada kami. Jika anda mengetik Copy dalam My location, aplikasi menyalin koordinat anda ke papan klip peranti, dan aplikasi lain mungkin boleh membacanya. Laporan pilihan boleh mengandungi nama skrin, tetapi bukan kandungan yang anda taip.
 
 Storan setempat
 Mesej, kegemaran, tetapan dan pilihan laporan disimpan sebagai tetapan aplikasi biasa pada peranti anda. Storan ini bukan storan rahsia yang disulitkan. Jangan masukkan maklumat sensitif dalam mesej Concert. Menyahpasang aplikasi biasanya membuang tetapan setempat, tetapi sandaran sistem atau pemindahan peranti boleh menyimpan atau memulihkannya. Urus sandaran melalui tetapan peranti. Perubahan kebenaran atau pilihan laporan tidak memadamkan mesej dan kegemaran anda.

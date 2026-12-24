@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../data/bitmap_fonts.dart';
 import '../../models/text_style_config.dart';
 import 'gradient_color.dart';
 
-/// Seven-segment character mapping
-/// Segments are labeled:
+/// One bit for each lit segment, A (bit 0) to G (bit 6):
 ///    AAA
 ///   F   B
 ///   F   B
@@ -12,72 +12,70 @@ import 'gradient_color.dart';
 ///   E   C
 ///   E   C
 ///    DDD
-///
-/// Each character maps to which segments are ON (bits: 0=A, 1=B, 2=C, 3=D, 4=E, 5=F, 6=G)
 class SevenSegmentData {
-  // Standard segment patterns (bit order: GFEDCBA)
+  // Letters that 7 segments cannot show use a lowercase or the nearest shape.
   static const Map<String, int> patterns = {
-    '0': 0x3F, // 0111111 - ABCDEF
-    '1': 0x06, // 0000110 - BC
-    '2': 0x5B, // 1011011 - ABDEG
-    '3': 0x4F, // 1001111 - ABCDG
-    '4': 0x66, // 1100110 - BCFG
-    '5': 0x6D, // 1101101 - ACDFG
-    '6': 0x7D, // 1111101 - ACDEFG
-    '7': 0x07, // 0000111 - ABC
-    '8': 0x7F, // 1111111 - ABCDEFG
-    '9': 0x6F, // 1101111 - ABCDFG
-    'A': 0x77, // 1110111 - ABCEFG
-    'B': 0x7C, // 1111100 - CDEFG (lowercase b)
-    'C': 0x39, // 0111001 - ADEF
-    'D': 0x5E, // 1011110 - BCDEG (lowercase d)
-    'E': 0x79, // 1111001 - ADEFG
-    'F': 0x71, // 1110001 - AEFG
-    'G': 0x3D, // 0111101 - ACDEF
-    'H': 0x76, // 1110110 - BCEFG
-    'I': 0x06, // 0000110 - BC (same as 1)
-    'J': 0x1E, // 0011110 - BCDE
-    'K': 0x76, // 1110110 - BCEFG (approximation, same as H)
-    'L': 0x38, // 0111000 - DEF
-    'M': 0x37, // 0110111 - ABCEF (approximation)
-    'N': 0x54, // 1010100 - CEG (lowercase n)
-    'O': 0x3F, // 0111111 - ABCDEF (same as 0)
-    'P': 0x73, // 1110011 - ABEFG
-    'Q': 0x67, // 1100111 - ABCFG
-    'R': 0x50, // 1010000 - EG (lowercase r)
-    'S': 0x6D, // 1101101 - ACDFG (same as 5)
-    'T': 0x78, // 1111000 - DEFG
-    'U': 0x3E, // 0111110 - BCDEF
-    'V': 0x3E, // 0111110 - BCDEF (same as U)
-    'W': 0x3E, // 0111110 - BCDEF (approximation)
-    'X': 0x76, // 1110110 - BCEFG (approximation)
-    'Y': 0x6E, // 1101110 - BCDFG
-    'Z': 0x5B, // 1011011 - ABDEG (same as 2)
-    ' ': 0x00, // All off
-    '-': 0x40, // 1000000 - G only
-    '_': 0x08, // 0001000 - D only
-    '.': 0x80, // Special: decimal point (handled separately)
-    ':': 0x00, // Special: colon (handled separately)
+    '0': 0x3F,
+    '1': 0x06,
+    '2': 0x5B,
+    '3': 0x4F,
+    '4': 0x66,
+    '5': 0x6D,
+    '6': 0x7D,
+    '7': 0x07,
+    '8': 0x7F,
+    '9': 0x6F,
+    'A': 0x77,
+    'B': 0x7C,
+    'C': 0x39,
+    'D': 0x5E,
+    'E': 0x79,
+    'F': 0x71,
+    'G': 0x3D,
+    'H': 0x76,
+    'I': 0x06,
+    'J': 0x1E,
+    'K': 0x76,
+    'L': 0x38,
+    'M': 0x37,
+    'N': 0x54,
+    'O': 0x3F,
+    'P': 0x73,
+    'Q': 0x67,
+    'R': 0x50,
+    'S': 0x6D,
+    'T': 0x78,
+    'U': 0x3E,
+    'V': 0x3E,
+    'W': 0x3E,
+    'X': 0x76,
+    'Y': 0x6E,
+    'Z': 0x5B,
+    ' ': 0x00,
+    '-': 0x40,
+    '_': 0x08,
+    // No segments: _drawSpecialChar draws the dots.
+    '.': 0x00,
+    ':': 0x00,
   };
 
-  static int getPattern(String char) {
-    final upper = char.toUpperCase();
-    return patterns[upper] ?? 0x00;
-  }
+  static int getPattern(String char) => patterns[char.toUpperCase()] ?? 0x00;
+
+  /// Without a pattern a character stays dark.
+  static bool has(String char) => patterns.containsKey(char.toUpperCase());
 
   static bool isSegmentOn(int pattern, int segmentIndex) {
     return (pattern & (1 << segmentIndex)) != 0;
   }
 }
 
-/// CustomPainter that renders text as seven-segment displays.
 class SevenSegmentPainter extends CustomPainter {
   final String text;
   final Color primaryColor;
   final List<Color>? gradientColors;
   final SevenSegmentConfig config;
 
-  // Segment dimensions relative to character height
+  // Both segment ratios are relative to the character height.
   static const double segmentLengthRatio = 0.35;
   static const double segmentWidthRatio = 0.12;
   static const double charAspectRatio = 0.6; // width/height
@@ -91,49 +89,40 @@ class SevenSegmentPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (text.isEmpty) return;
+    final glyphs = BitmapFonts.glyphs(text);
+    if (glyphs.isEmpty) return;
 
-    // Calculate character dimensions
     final availableWidth = size.width * 0.95;
     final availableHeight = size.height * 0.8;
 
-    // Calculate character size to fit all text
-    final charWidth = availableWidth / text.length;
+    final charWidth = availableWidth / glyphs.length;
     final charHeight = charWidth / charAspectRatio;
 
-    // Scale down if too tall
     final finalCharHeight = math.min(charHeight, availableHeight);
     final finalCharWidth = finalCharHeight * charAspectRatio;
 
-    // Calculate starting position (centered)
-    final totalWidth = finalCharWidth * text.length;
+    final totalWidth = finalCharWidth * glyphs.length;
     final startX = (size.width - totalWidth) / 2;
     final startY = (size.height - finalCharHeight) / 2;
 
-    // Segment dimensions
     final segmentLength = finalCharHeight * segmentLengthRatio;
     final segmentWidth =
         finalCharHeight * segmentWidthRatio * config.thickness.multiplier;
 
-    // Draw each character
-    for (int i = 0; i < text.length; i++) {
-      final char = text[i];
+    for (final (i, char) in glyphs.indexed) {
       final charX = startX + i * finalCharWidth;
       final charY = startY;
 
-      // Determine color
       Color charColor;
       if (gradientColors != null && gradientColors!.length >= 2) {
-        final gradientPos = i / (text.length - 1).clamp(1, text.length);
+        final gradientPos = i / math.max(glyphs.length - 1, 1);
         charColor = getGradientColor(gradientPos, gradientColors!);
       } else {
         charColor = primaryColor;
       }
 
-      // Get segment pattern
       final pattern = SevenSegmentData.getPattern(char);
 
-      // Draw all 7 segments
       _drawCharacter(
         canvas,
         charX,
@@ -146,7 +135,6 @@ class SevenSegmentPainter extends CustomPainter {
         charColor,
       );
 
-      // Handle special characters
       if (char == '.' || char == ':') {
         _drawSpecialChar(
           canvas,
@@ -173,90 +161,82 @@ class SevenSegmentPainter extends CustomPainter {
     int pattern,
     Color color,
   ) {
-    // Calculate segment positions
     final horizontalPadding = (charWidth - segLength) / 2;
     final verticalSegLength = (charHeight - segWidth * 3) / 2;
 
-    // Segment A (top horizontal)
     _drawSegment(
       canvas,
       x + horizontalPadding,
       y,
       segLength,
       segWidth,
-      true, // horizontal
+      true,
       SevenSegmentData.isSegmentOn(pattern, 0),
       color,
     );
 
-    // Segment B (top-right vertical)
     _drawSegment(
       canvas,
       x + horizontalPadding + segLength - segWidth,
       y + segWidth,
       verticalSegLength,
       segWidth,
-      false, // vertical
+      false,
       SevenSegmentData.isSegmentOn(pattern, 1),
       color,
     );
 
-    // Segment C (bottom-right vertical)
     _drawSegment(
       canvas,
       x + horizontalPadding + segLength - segWidth,
       y + segWidth * 2 + verticalSegLength,
       verticalSegLength,
       segWidth,
-      false, // vertical
+      false,
       SevenSegmentData.isSegmentOn(pattern, 2),
       color,
     );
 
-    // Segment D (bottom horizontal)
     _drawSegment(
       canvas,
       x + horizontalPadding,
       y + charHeight - segWidth,
       segLength,
       segWidth,
-      true, // horizontal
+      true,
       SevenSegmentData.isSegmentOn(pattern, 3),
       color,
     );
 
-    // Segment E (bottom-left vertical)
     _drawSegment(
       canvas,
       x + horizontalPadding,
       y + segWidth * 2 + verticalSegLength,
       verticalSegLength,
       segWidth,
-      false, // vertical
+      false,
       SevenSegmentData.isSegmentOn(pattern, 4),
       color,
     );
 
-    // Segment F (top-left vertical)
     _drawSegment(
       canvas,
       x + horizontalPadding,
       y + segWidth,
       verticalSegLength,
       segWidth,
-      false, // vertical
+      false,
       SevenSegmentData.isSegmentOn(pattern, 5),
       color,
     );
 
-    // Segment G (middle horizontal)
     _drawSegment(
       canvas,
       x + horizontalPadding,
       y + segWidth + verticalSegLength,
       segLength,
       segWidth,
-      true, // horizontal
+      true,
       SevenSegmentData.isSegmentOn(pattern, 6),
       color,
     );
@@ -274,27 +254,22 @@ class SevenSegmentPainter extends CustomPainter {
   ) {
     final paint = Paint()
       ..style = PaintingStyle.fill
-      ..color = isOn ? color : color.withValues(alpha: config.offSegmentOpacity);
+      ..color = isOn
+          ? color
+          : color.withValues(alpha: config.offSegmentOpacity);
 
     final path = Path();
 
     if (config.style == SegmentStyle.rounded) {
-      // Rounded segment with pointed ends
+      // "Rounded" draws pointed ends.
       if (horizontal) {
         final halfWidth = width / 2;
-        path.moveTo(x + halfWidth, y + halfWidth);
-        path.lineTo(x + length - halfWidth, y + halfWidth);
-        path.arcToPoint(
-          Offset(x + length - halfWidth, y + halfWidth),
-          radius: Radius.circular(halfWidth),
-        );
-        path.lineTo(x + length, y + halfWidth);
+        path.moveTo(x + length, y + halfWidth);
         path.lineTo(x + length - halfWidth, y);
         path.lineTo(x + halfWidth, y);
         path.lineTo(x, y + halfWidth);
         path.lineTo(x + halfWidth, y + width);
         path.lineTo(x + length - halfWidth, y + width);
-        path.lineTo(x + length, y + halfWidth);
         path.close();
       } else {
         final halfWidth = width / 2;
@@ -307,7 +282,6 @@ class SevenSegmentPainter extends CustomPainter {
         path.close();
       }
     } else {
-      // Sharp rectangular segments
       if (horizontal) {
         canvas.drawRect(Rect.fromLTWH(x, y, length, width), paint);
         return;
@@ -335,14 +309,12 @@ class SevenSegmentPainter extends CustomPainter {
       ..color = color;
 
     if (char == '.') {
-      // Draw decimal point at bottom-right
       canvas.drawCircle(
         Offset(x + charWidth - dotSize, y + charHeight - dotSize),
         dotSize / 2,
         paint,
       );
     } else if (char == ':') {
-      // Draw colon (two dots)
       final centerX = x + charWidth / 2;
       canvas.drawCircle(
         Offset(centerX, y + charHeight * 0.3),

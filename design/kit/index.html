@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AniniTools kit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../app/tokens.css">
+<link rel="stylesheet" href="../app/style.css">
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<!-- First in the page, so the drawing's app.js finds its own dialog and pages before the copies below. -->
+<dialog id="dlg"></dialog>
+<div hidden>
+  <main id="home"><div id="pager"><section class="page light"></section><section class="page sensors"></section></div>
+  <nav id="switch"><button data-page="0">Light</button><button data-page="1">Sensors</button></nav></main>
+  <div id="over"></div>
+</div>
+<div id="say" aria-live="polite"></div>
+
+<div id="kit">
+  <nav id="jump" aria-label="Sections">
+    <a href="#s-colour">Colour</a><a href="#s-type">Type</a><a href="#s-spacing">Spacing</a><a href="#s-sizes">Sizes and icons</a><a href="#s-parts">Parts</a><a href="#s-dialogs">Dialogs and messages</a><a href="#s-motion">Motion</a><a href="#s-screens">Three screens</a>
+  </nav>
+  <div id="doc">
+    <h1>AniniTools kit</h1>
+    <section id="s-colour"><h2>Colour</h2></section>
+    <section id="s-type"><h2>Type</h2></section>
+    <section id="s-spacing"><h2>Spacing</h2></section>
+    <section id="s-sizes"><h2>Sizes and icons</h2></section>
+    <section id="s-parts"><h2>Parts</h2></section>
+    <section id="s-dialogs"><h2>Dialogs and messages</h2></section>
+    <section id="s-motion"><h2>Motion</h2></section>
+    <section id="s-screens"><h2>Three screens</h2></section>
+  </div>
+</div>
+<script src="../app/instruments.js"></script>
+<script src="../app/app.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

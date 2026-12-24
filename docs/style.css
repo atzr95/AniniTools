@@ -1,7 +1,4 @@
-/* Shared style for the AniniTools support and privacy pages. */
-
-/* Fonts are served from this site (OFL, licenses in fonts/), so visitors
-   make no request to a font host. Latin subset covers English and Malay. */
+/* Fonts are served from here, so visitors make no request to a font host. */
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   font-weight: 400 700;
@@ -16,12 +13,12 @@
 }
 
 :root {
-  --casing: #e9edf1;  /* page: brushed-metal grey-blue */
+  --casing: #e9edf1;
   --ink: #17212c;
   --muted: #4c5967;
   --rule: #c9d1da;
-  --board: #1b2633;   /* LED sign housing */
-  --led: #ffb224;     /* lit LED amber */
+  --board: #1b2633;
+  --led: #ffb224;
   --link: #2457c5;
   --measure: 40rem;
 }
