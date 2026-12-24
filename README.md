@@ -4,7 +4,7 @@
 
 ### Your phone's hidden superpowers, in one app.
 
-**Flashlight · Concert Flash · Strobe · Sound Meter · Spirit Level · Compass · Magnetic Field — and a full lab of real-time sensors.**
+**Flashlight · Concert Mode · Strobe · Microphone Level · Tuner · Spirit Level · Compass · Magnetic Field — and a full lab of real-time sensors.**
 
 AniniTools brings your phone's lights and available sensors into one toolkit — for a concert, a walk, a surface check or a sensor experiment.
 
@@ -34,13 +34,13 @@ AniniTools brings your phone's lights and available sensors into one toolkit —
 
 🎶 **Own the concert** — scrolling custom text in any color, beat-synced strobe, and flash patterns that turn your phone into the loudest fan in the crowd.
 
-🔊 **Microphone Level** — compare the recorded signal and detect musical pitch. The microphone is not calibrated to measure physical sound pressure or hearing safety.
+🔊 **Microphone Level & Tuner** — compare the recorded signal, and tune an instrument by its pitch. The microphone is not calibrated to measure physical sound pressure or hearing safety.
 
 📐 **Spirit Level & Compass** — hang the shelf straight, find magnetic north. The tools you wish you had exactly when you need them.
 
 🧲 **Magnetic Field** — view changes near magnetic objects. Detection depends on the object and your device; it cannot find every metal or wall stud.
 
-📊 **A real sensor lab** — live, graphed readouts for accelerometer, gyroscope, magnetometer, GPS, barometer, proximity, light, and battery. Great for makers, students, and the endlessly curious.
+📊 **A real sensor lab** — live, graphed readouts for accelerometer, gyroscope, magnetometer, GPS, barometer, proximity, and battery. Great for makers, students, and the endlessly curious.
 
 ⛰️ **Altitude & Vibration estimate** — view pressure/GPS altitude and a motion-based vibration estimate. These are not equipment diagnostics.
 
@@ -54,8 +54,8 @@ AniniTools brings your phone's lights and available sensors into one toolkit —
 
 | | | |
 |:-:|:-:|:-:|
-| <img src="screenshot/android/Screenshot_20251107_212401.png" width="240"/> | <img src="screenshot/android/Screenshot_20251107_212424.png" width="240"/> | <img src="screenshot/android/Screenshot_20251107_212442.png" width="240"/> |
-| <img src="screenshot/android/Screenshot_20251107_212507.png" width="240"/> | <img src="screenshot/android/Screenshot_20251107_212612.png" width="240"/> | <img src="screenshot/android/Screenshot_20251107_212627.png" width="240"/> |
+| <img src="screenshot/android/light.png" width="200" alt="Light page with the flashlight on"/> | <img src="screenshot/android/level.png" width="200" alt="Spirit level"/> | <img src="screenshot/android/concert.png" width="200" alt="Concert mode showing a sign"/> |
+| <img src="screenshot/android/compass.png" width="200" alt="Compass"/> | <img src="screenshot/android/sensors.png" width="200" alt="Sensors page with live tiles"/> | <img src="screenshot/android/magnetic.png" width="200" alt="Magnetic field"/> |
 
 </div>
 
@@ -65,12 +65,12 @@ AniniTools brings your phone's lights and available sensors into one toolkit —
 
 | Lights & Show | Measure & Build | Sensor Lab |
 |---|---|---|
-| Instant flashlight | Microphone signal level | Accelerometer |
-| Full-screen color light | Spirit level (2D bubble) | Gyroscope |
-| Concert scrolling text | Compass + coordinates | Magnetometer |
-| Beat-synced strobe | Magnetic field | GPS / location |
-| Custom flash patterns | Altitude calculator | Barometer (pressure) |
-| | Vibration estimate | Proximity · Light · Battery |
+| Instant flashlight, strobe | Microphone signal level | Accelerometer |
+| SOS with your own message | Spirit level (2D bubble) | Gyroscope |
+| Red light, full-screen color light | Compass + coordinates | Magnetometer |
+| Concert scrolling text | Magnetic field, tuner | GPS / location |
+| Beat-synced torch | Altitude calculator, my location | Barometer (pressure) |
+| Auto-off timer | Vibration estimate, acceleration meter | Proximity, battery |
 
 ---
 
@@ -101,21 +101,19 @@ AniniTools brings your phone's lights and available sensors into one toolkit —
 <details>
 <summary><h2>For developers</h2></summary>
 
-AniniTools is a cross-platform **Flutter** app (Android + iOS) using an MVVM architecture with `provider` for state management. Sensor access is built on `sensors_plus`, `geolocator`, `battery_plus`, `torch_light`, and `record` + `fftea` for audio/FFT analysis, with `fl_chart` for live graphs.
+AniniTools is a cross-platform **Flutter** app (Android + iOS) using an MVVM architecture with `provider` for state management. Sensor access is built on `sensors_plus`, `geolocator`, `battery_plus`, `torch_light`, and `record` for audio; `lib/services/pitch_detector.dart` finds the pitch. Colours, sizes and type live in `lib/theme/`, the shared UI parts and live graphs in `lib/widgets/kit/`.
 
 ### Run locally
 
 ```bash
 flutter pub get
 flutter run            # Android or iOS device/simulator
+flutter run --dart-define=DEMO=true   # sample readings, for a simulator without sensors
 ```
-
-Before a release, run `./scripts/preflight.sh secrets placeholders project review`. It checks for exposed keys, unfinished release settings, and a current passing review.
 
 ### Build releases
 
 ```bash
-flutter build apk --release       # Android
 flutter build appbundle --release # Android (Play Store)
 flutter build ios --release       # iOS
 ```
@@ -127,8 +125,11 @@ lib/
 ├── models/        # data models + SharedPreferences wrapper
 ├── viewmodels/    # ChangeNotifier business logic
 ├── views/         # UI screens (flashlight, sensors, tools, compass)
-├── services/      # sensor + audio abstractions
-└── widgets/       # reusable components (graphs, renderers, cards)
+├── services/      # light, sensors and audio
+├── theme/         # colours, sizes, type and page motion
+├── widgets/       # shared parts (kit/) and the sign styles (text_styles/)
+├── data/          # dot-matrix font
+└── utils/         # number formats and reading history
 ```
 
 **Verified toolchain:** Flutter 3.47.4 / Dart 3.13.3. Android minSdk 24 / target 36 · iOS 15+.
