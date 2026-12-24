@@ -15,7 +15,7 @@ void main() {
   const codec = StandardMethodCodec();
   var permission = 2;
   var locationRequests = 0, microphoneRequests = 0;
-  var failRecording = false, recording = false;
+  var failRecording = false, recording = false, microphoneAllowed = true;
   var failAmplitude = 0;
   dynamic streamSettings;
   Map<dynamic, dynamic>? recordingConfig;
@@ -41,6 +41,7 @@ void main() {
     permission = 2;
     locationRequests = microphoneRequests = 0;
     failRecording = recording = false;
+    microphoneAllowed = true;
     failAmplitude = 0;
     streamSettings = null;
     recordingConfig = null;
@@ -101,8 +102,8 @@ void main() {
         }
         switch (call.method) {
           case 'hasPermission':
-            microphoneRequests++;
-            return true;
+            if (call.arguments['request'] as bool) microphoneRequests++;
+            return microphoneAllowed;
           case 'isRecording':
             return recording;
           case 'startStream':
@@ -137,7 +138,8 @@ void main() {
       const Duration(seconds: 2),
     );
     expect(level, -30);
-    expect(recordingConfig!['audioInterruption'], 2);
+    // On Android any other mode stops music from another app.
+    expect(recordingConfig!['audioInterruption'], 0);
     await Future<void>.delayed(const Duration(milliseconds: 20));
   });
 
@@ -363,7 +365,8 @@ void main() {
           _ => fail('${call.method} can open a second window'),
         },
       );
-      final page = SensorViewModel()..resume();
+      // Not resume(): the shared recorder would stay locked by the fake clock.
+      final page = SensorViewModel()..startPlace();
       await tester.pump();
       await tester.pump();
       expect(plain, [true]);
@@ -441,28 +444,41 @@ void main() {
   });
 
   test(
-    'a page uses the microphone only after it was turned on there',
+    'a page uses the microphone once it is allowed, without a prompt',
     () async {
-      SensorViewModel.forgetSession();
-      final tool = SensorViewModel(), check = SensorViewModel();
+      Future<void> settle() =>
+          Future<void>.delayed(const Duration(milliseconds: 300));
       final page = SensorViewModel();
       try {
-        await tool.initialize(sensors: {'sound'});
-        microphoneRequests = 0;
+        microphoneAllowed = false;
         await page.resume();
+        await settle();
         expect(microphoneRequests, 0);
+        expect(recording, isFalse);
+        expect(page.isRequestingSound, isFalse);
         page.pause();
-        await check.resume();
-        await check.retrySoundMonitoring();
-        microphoneRequests = 0;
+        // A tool on top of the page asked for it.
+        microphoneAllowed = true;
         await page.resume();
-        expect(microphoneRequests, 1);
+        await settle();
+        expect(page.isSensorAvailable('sound'), isTrue);
+
+        page.pause();
+        final tool = SensorViewModel()..initialize(sensors: {'sound'});
+        await settle();
+        expect(tool.isSensorAvailable('sound'), isTrue);
+        final before = page.sampleVersion('sound');
+        // The page starts again before the tool has closed.
+        page.resume();
+        await settle();
+        tool.dispose();
+        await settle();
+        expect(recording, isTrue);
+        expect(page.sampleVersion('sound'), greaterThan(before));
       } finally {
-        SensorViewModel.forgetSession();
-        for (final model in [tool, check, page]) {
-          model.dispose();
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+        page.dispose();
+        await settle();
+        expect(recording, isFalse);
       }
     },
   );
@@ -520,6 +536,7 @@ void main() {
       expect(running, all);
       await inBackground();
       expect(running, all);
+      expect(recording, isFalse);
       closed
         ..remove(compass)
         ..remove(place);
@@ -531,7 +548,7 @@ void main() {
       expect(running, {...all, 'gyroscope'});
       await inBackground();
       expect(running, {...all, 'gyroscope'});
-      expect(recording, isFalse);
+      expect(recording, isTrue);
       expect(locationRequests, 0);
 
       // A screen that closes in the background does not come back.

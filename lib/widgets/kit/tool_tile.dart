@@ -189,9 +189,9 @@ final _quietOnFill = AppText.label.copyWith(
   color: AppColors.onFill.withValues(alpha: .92),
 );
 
-/// "Off" means that the person has not allowed the sensor.
+/// Off: the person has not allowed the sensor. The tool behind the tile asks.
 class TileStatus extends StatelessWidget {
-  const TileStatus.off(this.icon, {super.key}) : text = 'Off';
+  const TileStatus.off(this.icon, {super.key}) : text = 'Tap to turn on';
   const TileStatus.updating({super.key}) : icon = Icons.sync, text = 'Updating';
 
   final IconData icon;

@@ -92,11 +92,23 @@ class SoundService {
       if (_listeners == 0) return;
 
       final stream = await _recorder.startStream(
-        const RecordConfig(
+        // The Sensors page opens the microphone by itself, so music from another
+        // app must go on: on Android any other mode stops it. Without
+        // allowBluetooth a headset keeps its music quality.
+        RecordConfig(
           encoder: AudioEncoder.pcm16bits,
           sampleRate: _sampleRate,
           numChannels: 1,
-          audioInterruption: AudioInterruptionMode.pauseResume,
+          audioInterruption: defaultTargetPlatform == TargetPlatform.android
+              ? AudioInterruptionMode.none
+              : AudioInterruptionMode.pauseResume,
+          iosConfig: const IosRecordConfig(
+            categoryOptions: [
+              IosAudioCategoryOption.mixWithOthers,
+              IosAudioCategoryOption.defaultToSpeaker,
+              IosAudioCategoryOption.allowBluetoothA2DP,
+            ],
+          ),
         ),
       );
 

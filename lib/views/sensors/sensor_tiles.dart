@@ -369,17 +369,14 @@ class _HeadingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // In a low tile it would stand behind "Tap to turn on".
+    if (!on) return;
     final colors = Tool.location.tileColors, heading = this.heading;
     final ink = Paint()..color = colors.ink;
     canvas
       // In a low tile it stands beside the latitude, the shorter of the two.
       ..translate(size.width - 28, size.height < 130 ? 44 : size.height - 28)
-      ..drawCircle(
-        Offset.zero,
-        15.25,
-        strokePaint(on ? colors.tick : colors.ghost, 1.5),
-      );
-    if (!on) return;
+      ..drawCircle(Offset.zero, 15.25, strokePaint(colors.tick, 1.5));
     heading == null
         ? canvas.drawCircle(Offset.zero, 4, ink)
         : drawHeading(canvas, heading, .5, ink);

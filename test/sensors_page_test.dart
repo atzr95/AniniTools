@@ -75,8 +75,9 @@ void main() {
     messenger.setMockMethodCallHandler(
       const MethodChannel('com.llfbandit.record/messages'),
       (call) async {
-        if (call.method == 'hasPermission') asked.add('microphone');
-        return call.method == 'hasPermission' ? false : null;
+        if (call.method != 'hasPermission') return null;
+        if (call.arguments['request'] as bool) asked.add('microphone');
+        return false;
       },
     );
   });
@@ -133,7 +134,7 @@ void main() {
     await open(tester, page(active: false));
     await open(tester, page());
     // Microphone level and Tuner, Altitude calculator and My location.
-    expect(find.text('Off'), findsNWidgets(4));
+    expect(find.text('Tap to turn on'), findsNWidgets(4));
     await close(tester);
     await open(tester, check());
     expect(find.text('Enable'), findsNWidgets(2));

@@ -205,7 +205,7 @@ const light=()=>`<h2>Light</h2><div class="glance">${tile('level',`<span class="
   ${autoRow()}`;
 
 /* ---------- page 2: sensors ---------- */
-const offmark=i=>`<span class="offmark">${ic(i,'s')}Off</span>`;
+const offmark=i=>`<span class="offmark">${ic(i,'s')}Tap to turn on</span>`;
 /* Sensor check: name, icon, colour of the tool that uses the sensor, what the number means, the number, chart, permission */
 const CHECK=[
   ['Battery','battery','',()=>S.low?`<span class="low-battery">${ic('low','s')}Low</span>`:'Not charging',()=>S.low?'12 %':'82 %'],['Total magnetic field','magnetic','magnetic',()=>v('usual'),()=>v('field'),'field'],['Sound pitch','tuner','tuner',()=>v('tone'),()=>v('hz'),'hz','mic'],

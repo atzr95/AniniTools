@@ -11,10 +11,6 @@ class Prefs {
     _prefs = await SharedPreferences.getInstance();
   }
 
-  /// 0 Light, 1 Sensors. Older versions also saved 2 for Compass.
-  int get lastSelectedTab => _prefs?.getInt('last_selected_tab') ?? 0;
-  set lastSelectedTab(int value) => _prefs?.setInt('last_selected_tab', value);
-
   /// X, Y and Z in µT. Null before the first calibration.
   List<double>? get compassOffsets {
     final saved = [

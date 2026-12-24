@@ -113,7 +113,6 @@ class SensorViewModel extends ChangeNotifier {
   int _run = 0;
 
   // Static: the Sensors page and Sensor check share them until the app closes.
-  static bool _soundWanted = false;
   static final _worked = <String>{};
 
   /// The phone tells it once per stream, so a new screen may not hear it.
@@ -121,7 +120,6 @@ class SensorViewModel extends ChangeNotifier {
 
   @visibleForTesting
   static void forgetSession() {
-    _soundWanted = false;
     _worked.clear();
     _absent.clear();
   }
@@ -178,7 +176,7 @@ class SensorViewModel extends ChangeNotifier {
   String get gpsStatus => _gpsStatus;
   bool get soundPermissionDenied => _soundPermissionDenied;
   String get soundStatus => _soundStatus;
-  bool get isRequestingSound => _requestingSound || _starting && _soundWanted;
+  bool get isRequestingSound => _requestingSound || _starting;
 
   bool isSensorAvailable(String name) => _sensorAvailability[name] ?? false;
 
@@ -201,11 +199,11 @@ class SensorViewModel extends ChangeNotifier {
     _cancelAll();
   }
 
-  /// Must not show a permission prompt: GPS joins only if already allowed, the
-  /// microphone only if the person turned it on since the app started.
+  /// Must not show a permission prompt: GPS and the microphone join only if
+  /// already allowed.
   Future<void> resume() {
     _neverAsks = true;
-    return _restart(location: true, sound: _soundWanted);
+    return _restart(location: true, sound: false);
   }
 
   /// GPS alone, for a tool that also works without it: no permission prompt
@@ -239,16 +237,19 @@ class SensorViewModel extends ChangeNotifier {
       if (location) _startLocationIfAllowed(),
       if (sound)
         _startSound(keepReading: true)
-      else if (_soundPermissionDenied)
+      // The person may come back from the settings of the phone. [startPlace]
+      // has no sensors.
+      else if (_soundPermissionDenied || _neverAsks && sensors.isNotEmpty)
         _startSoundIfAllowed(),
     ]);
   }
 
-  /// The person may come back from the settings of the phone.
   Future<void> _startSoundIfAllowed() async {
     final run = _run;
     final allowed = await _soundService.isAllowed();
-    if (allowed && !_disposed && run == _run) await _startSound();
+    if (allowed && !_disposed && run == _run) {
+      await _startSound(keepReading: true);
+    }
   }
 
   Future<void> _startLocationIfAllowed() async {
@@ -505,8 +506,6 @@ class SensorViewModel extends ChangeNotifier {
     if (_requestingSound || _disposed) return;
     final run = _run;
     bool ended() => _disposed || run != _run;
-    // A tool that always uses the microphone does not turn it on elsewhere.
-    if (!_sensors.contains('sound')) _soundWanted = true;
     _requestingSound = true;
     _soundStatus = 'Starting microphone...';
     _hasDataToUpdate = true;
@@ -515,7 +514,6 @@ class SensorViewModel extends ChangeNotifier {
       if (ended()) return;
       _soundPermissionDenied = !granted;
       if (!granted) {
-        _soundWanted = false;
         _soundStatus =
             'Microphone access needed. Allow access in app settings.';
         _sensorAvailability['sound'] = false;

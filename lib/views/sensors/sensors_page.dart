@@ -63,7 +63,7 @@ class _SensorsPageState extends State<SensorsPage> {
           clipBehavior: Clip.none,
           padding: EdgeInsets.only(
             top: layout.wide ? AppSpace.tight : 0,
-            bottom: layout.wide ? layout.bottom : AppSpace.hair,
+            bottom: layout.wide ? layout.bottom : AppSpace.item,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

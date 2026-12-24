@@ -268,7 +268,7 @@ class AppLayout {
       AppSize.button -
       2 * AppSize.touch -
       5 * tileGap -
-      AppSpace.hair;
+      AppSpace.item;
 
   /// The Spirit level and Compass tiles on Light, [dial] the picture in them.
   double get glance => wide

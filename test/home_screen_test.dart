@@ -123,12 +123,10 @@ void main() {
       await settle(tester);
       expect(active(tester, LightPage), isFalse);
       expect(running, containsAll(['gyroscope', 'user_accel']));
-      expect(Prefs().lastSelectedTab, 1);
 
       await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
       await settle(tester);
       expect(running, {'accelerometer', 'magnetometer'});
-      expect(Prefs().lastSelectedTab, 0);
 
       for (final mode in LightMode.values) {
         await LightController().setMode(mode);
@@ -225,8 +223,14 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('an old saved Compass tab opens Light', (tester) async {
-    Prefs().lastSelectedTab = 2;
+  testWidgets('the app opens on Light, also after it closed on Sensors', (
+    tester,
+  ) async {
+    await open(tester, const Size(390, 844), 1);
+    await tester.tap(find.text('Sensors').hitTestable());
+    await settle(tester);
+    expect(active(tester, SensorsPage), isTrue);
+    await close(tester);
     await open(tester, const Size(390, 844), 1);
     expect(active(tester, LightPage), isTrue);
     await close(tester);

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../models/prefs.dart';
 import '../services/light_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/kit/kit.dart';
@@ -21,9 +20,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with RouteAware, SingleTickerProviderStateMixin {
-  // Anything but Sensors opens Light, also an old saved Compass tab.
-  late int _page = Prefs().lastSelectedTab == 1 ? 1 : 0;
-  late final _pages = PageController(initialPage: _page);
+  int _page = 0;
+  final _pages = PageController();
   late final AnimationController _fade;
   late final StreamSubscription<LightMessage> _messages;
   bool _covered = false;
@@ -74,11 +72,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void didPopNext() => setState(() => _covered = false);
-
-  void _onPage(int page) {
-    setState(() => _page = page);
-    Prefs().lastSelectedTab = page;
-  }
 
   void _goTo(int page) {
     if (page == _page) return;
@@ -142,7 +135,7 @@ class _HomeScreenState extends State<HomeScreen>
                     // Finds its page again after a wide layout.
                     key: const PageStorageKey('pages'),
                     controller: _pages,
-                    onPageChanged: _onPage,
+                    onPageChanged: (page) => setState(() => _page = page),
                     // Keeps the page beside alive, with its scroll place.
                     allowImplicitScrolling: true,
                     children: [
